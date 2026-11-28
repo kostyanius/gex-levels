@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-GEX levels for TradingView.
+GEX levels for My Trading Terminal.
 
 Same calculation as the GexCore class in the ATAS SMC indicator (Smc.cs) / MT5 / Quantower versions:
 options from CBOE (delayed quotes, US) or Deribit (crypto, live) -> Call / Put walls, Gamma Flip,
 Max Pain, nearest-expiry (0DTE) levels, 1D Min / Max, extra GEX strikes.
 
-Output (site/): levels.txt - one line per instrument for the mega-script "Levels" field,
+Output (site/): levels.txt - one line per instrument, loaded by the app,
                 index.html - the same with a copy button, status.json - run status.
 Line format: KEY1,KEY2|@=<underlying spot>=<UTC ms the spot refers to, 0 = live>|Name=<price>=0|...
-The levels are in the underlying's prices (GLD, DIA, QQQ, SPX, ETH...); the Pine script multiplies
+The levels are in the underlying's prices (GLD, DIA, QQQ, SPX, ETH...); the app multiplies
 them by (chart close at that moment / spot), exactly like the ATAS version does.
 
 Optional: New Relic custom events (env NR_LICENSE_KEY, NR_REGION=US|EU): "GexRun" per instrument, "GexJob" per run.
@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 ET = ZoneInfo("America/New_York")
 UTC = dt.timezone.utc
 
-# keys (matched against the TradingView ticker, comma separated), source, underlying, days window, band, include today's expiry
+# keys (matched against the chart symbol, comma separated), source, underlying, days window, band, include today's expiry
 INSTRUMENTS = [
     ("US30,DJ30,DJI,WS30,YM1,MYM", "ALPACA", "DIA", 45, 0.08, False),
     ("US100,NAS100,USTEC,NDX,NQ1,MNQ", "ALPACA", "QQQ", 45, 0.08, False),
@@ -40,7 +40,7 @@ INSTRUMENTS = [
 ]
 SHOW_NEAR, SHOW_RANGE, BOX_FILTER, GEX_SIGN, TOP_N = True, True, True, True, 2
 SHOW_VOL = True   # volatility context: 1W Min / Max (weekly expected move) + 25-delta call / put strikes with skew
-TV_BARS = 15   # profile strikes in the line ("#GEX n +=price=length"), same as InpTvBars in GexLevelsEA
+PROFILE_BARS = 15   # profile strikes in the line ("#GEX n +=price=length"), same as GexLevelsEA
 
 
 def get_json(url):
@@ -509,7 +509,7 @@ def fmt(x):
 
 def line_for(keys, s):
     """Same string as GexLevelsEA writes (levels merged by price, then the profile bars),
-    except the prices stay in the underlying's scale and "@=spot=time" tells the Pine side how to scale them."""
+    except the prices stay in the underlying's scale and "@=spot=time" tells the app how to scale them."""
     parts = [keys, f"@={fmt(s['spot'])}={0 if s['live'] else s['anchor_ms']}"]
     merged = []                                    # levels sorted by price; same price -> one merged name
     for n, px in sorted(s["levels"], key=lambda x: x[1]):
@@ -521,7 +521,7 @@ def line_for(keys, s):
     pmx = max((abs(v) for _, v, _ in s.get("profile", [])), default=0)
     if pmx > 0:
         for k, v, r in s["profile"]:
-            if r <= TV_BARS:
+            if r <= PROFILE_BARS:
                 parts.append(f"#GEX {r} {'+' if v >= 0 else '-'}={fmt(k)}={max(round(100 * math.sqrt(abs(v) / pmx)), 3)}")
     return "|".join(parts)
 
@@ -611,8 +611,8 @@ pre{{background:var(--pan);border:1px solid var(--ln);border-radius:8px;padding:
 table{{border-collapse:collapse;font-size:.85rem}} td,th{{border-bottom:1px solid var(--ln);padding:4px 10px;text-align:left}}
 .ok{{color:var(--ok)}} .err{{color:var(--er)}}
 </style></head><body><div class="w">
-<h1>GEX levels for TradingView</h1>
-<p class="m">Updated {status['updated_utc']} UTC. Paste everything into the mega-script: GEX Levels → "Levels".</p>
+<h1>GEX levels</h1>
+<p class="m">Updated {status['updated_utc']} UTC. </p>
 <div><button id="b">Copy all</button> <span id="s" class="m"></span></div>
 <pre id="t">{html.escape(txt)}</pre>
 <table><tr><th>Key</th><th>Source</th><th>Spot</th><th>Levels</th><th>Status</th></tr>{rows}</table>
