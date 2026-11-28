@@ -1,6 +1,6 @@
 name: gex-levels
 
-# Open interest is published once a day, so the levels barely move intraday and the Pine script rescales them
+# Open interest is published once a day, so the levels barely move intraday and the app rescales them
 # to the chart price itself. A few runs a day are enough; the old 5-minute run created ~290 GitHub Pages
 # deployments a day, which is what got the repository blocked.
 on:
