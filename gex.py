@@ -8,7 +8,7 @@ Max Pain, nearest-expiry (0DTE) levels, 1D Min / Max, extra GEX strikes.
 
 Output (site/): levels.txt - one line per instrument, loaded by the app,
                 index.html - the same with a copy button, status.json - run status.
-Line format: KEY1,KEY2|@=<underlying spot>=<UTC ms the spot refers to, 0 = live>|Name=<price>=0|...
+Line format: KEY1,KEY2|@=<underlying spot>=<UTC ms the spot refers to (0 = use the current price)>|Name=<price>=0|...
 The levels are in the underlying's prices (GLD, DIA, QQQ, SPX, ETH...); the app multiplies
 them by (chart close at that moment / spot), exactly like the ATAS version does.
 
@@ -343,6 +343,10 @@ def load(src, und, days, band, today):
                 continue
             rows.append(Row(k, oi, 0.0, num(op, "mark_iv") / 100.0, max(dd, 0.02), 1 if a[3] == "C" else -1, ex))
         s["live"] = True
+        # the moment the spot refers to: the app scales the levels by (chart price at that moment / spot);
+        # 0 ("use the current price") let the levels drift with the price between two runs
+        ts = max((int(op.get("creation_timestamp") or 0) for op in res), default=0)
+        s["anchor_ms"] = ts or int(dt.datetime.now(UTC).timestamp() * 1000)
         yr, mult = 365.0, 1.0
     else:
         s["error"] = "unknown source " + src
@@ -510,7 +514,7 @@ def fmt(x):
 def line_for(keys, s):
     """Same string as GexLevelsEA writes (levels merged by price, then the profile bars),
     except the prices stay in the underlying's scale and "@=spot=time" tells the app how to scale them."""
-    parts = [keys, f"@={fmt(s['spot'])}={0 if s['live'] else s['anchor_ms']}"]
+    parts = [keys, f"@={fmt(s['spot'])}={s['anchor_ms']}"]
     merged = []                                    # levels sorted by price; same price -> one merged name
     for n, px in sorted(s["levels"], key=lambda x: x[1]):
         if merged and abs(merged[-1][1] - px) < 1e-9:
