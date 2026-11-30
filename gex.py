@@ -666,7 +666,9 @@ def main():
             events.append({"eventType": "GexFlow", "instrument": und, "spot": s["spot"], "pcVol": round(f["put_vol"] / max(f["call_vol"], 1), 3),
                            "callVol": f["call_vol"], "putVol": f["put_vol"], "callPrem": f["call_prem"], "putPrem": f["put_prem"],
                            "deltaFlow": f["delta_flow"], "callVol7d": f["call_vol_7d"], "putVol7d": f["put_vol_7d"],
-                           "deltaFlow7d": f["delta_flow_7d"], "contracts": f["contracts"]})
+                           "deltaFlow7d": f["delta_flow_7d"], "contracts": f["contracts"],
+                           "netPrem": f["call_prem"] - f["put_prem"],   # > 0: more money into calls than puts
+                           **{k: v for k, v in {"callOi": (s.get("oi") or {}).get("call_oi"), "putOi": (s.get("oi") or {}).get("put_oi")}.items() if v is not None}})
         events.append({"eventType": "GexRun", "instrument": und, "source": src, "ok": 1 if ok else 0,
                        "status": "ok" if ok else "error", "error": s["error"][:250],
                        "levels": len(s["levels"]), "spot": s["spot"], "durationSec": round(time.time() - t1, 2)})
