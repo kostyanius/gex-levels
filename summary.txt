@@ -1,0 +1,8 @@
+403 babypips.html 5759 bytes https://www.babypips.com/economic-calendar?week=2026-W49
+403 ff.html 5703 bytes https://www.forexfactory.com/calendar?week=this
+200 ff.json 14573 bytes https://nfs.faireconomy.media/ff_calendar_thisweek.json
+403 investing.html 5664 bytes https://www.investing.com/economic-calendar/
+403 fxstreet.html 5639 bytes https://www.fxstreet.com/economic-calendar
+403 myfxbook.html 5703 bytes https://www.myfxbook.com/forex-economic-calendar
+403 dailyfx.html 390 bytes https://www.dailyfx.com/economic-calendar
+410 te.json 214 bytes https://api.tradingeconomics.com/calendar?c=guest:guest&f=json
