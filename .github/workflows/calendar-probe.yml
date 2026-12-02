@@ -1,0 +1,40 @@
+name: calendar-probe
+
+# One-off check which economic calendar sites answer a GitHub runner (Cloudflare often blocks them) and what
+# their pages look like; the raw pages go to the "calendar-probe" branch so the parser can be written against them.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch the candidate sources
+        run: |
+          mkdir -p out && cd out
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+          get() { code=$(curl -sL -A "$UA" -H "Accept-Language: en-US,en;q=0.9" -H "Accept: text/html,application/json,*/*" --compressed -m 30 -o "$1" -w '%{http_code}' "$2" || echo ERR); printf '%s %s %s bytes %s\n' "$code" "$1" "$(wc -c < "$1" 2>/dev/null || echo 0)" "$2" | tee -a summary.txt; }
+          W=$(date -u +%G-W%V)
+          get babypips.html "https://www.babypips.com/economic-calendar?week=$W"
+          get ff.html "https://www.forexfactory.com/calendar?week=this"
+          get ff.json "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+          get investing.html "https://www.investing.com/economic-calendar/"
+          get fxstreet.html "https://www.fxstreet.com/economic-calendar"
+          get myfxbook.html "https://www.myfxbook.com/forex-economic-calendar"
+          get dailyfx.html "https://www.dailyfx.com/economic-calendar"
+          get te.json "https://api.tradingeconomics.com/calendar?c=guest:guest&f=json"
+      - name: Publish to the calendar-probe branch
+        env:
+          REPO: ${{ github.repository }}
+          TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          git init -q -b calendar-probe
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "calendar probe $(date -u +%F\ %H:%M)"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" calendar-probe
