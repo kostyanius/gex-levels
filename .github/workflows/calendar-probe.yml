@@ -4,6 +4,9 @@ name: calendar-probe
 # their pages look like; the raw pages go to the "calendar-probe" branch so the parser can be written against them.
 on:
   workflow_dispatch: {}
+  push:
+    branches: [calendar]
+    paths: [".github/workflows/calendar-probe.yml"]
 
 permissions:
   contents: write
