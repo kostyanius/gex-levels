@@ -629,6 +629,40 @@ const x=getSelection();x.removeAllRanges();x.addRange(r);document.execCommand('c
         f.write(page)
 
 
+HIST_STRIKES = 30   # strikes in profile.txt (largest net GEX now / at the day's start / at the previous update)
+
+
+def read_hist(path):
+    """gex_hist.json from the data branch: {underlying: {day, sod: {strike: net}, sod_t, last: {...}, last_t}}."""
+    try:
+        return json.load(open(path, encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def profile_line(keys, src, und, s, hist, now_ms):
+    """Net GEX by strike now, at the start of the day (the first run of the day) and at the previous update, in $M per
+    1 % move - the "GOAT" view: where the dealers' gamma grows or melts during the day. The open interest is the
+    day's (published once a day), so intraday changes come from the price and the implied volatility (the greeks)."""
+    cur = {float(k): v for k, v, _ in s.get("profile", [])}
+    if not cur:
+        return None
+    day = dt.datetime.now(UTC if src == "DERIBIT" else ET).strftime("%Y-%m-%d")
+    h = hist.get(und) or {}
+    prev, prev_t = {float(k): v for k, v in (h.get("last") or {}).items()}, h.get("last_t", 0)
+    if h.get("day") != day:                      # the first run of the day: the start-of-day snapshot
+        sod, sod_t = dict(cur), now_ms
+    else:
+        sod, sod_t = {float(k): v for k, v in (h.get("sod") or {}).items()}, h.get("sod_t", 0)
+    hist[und] = {"day": day, "sod": {fmt(k): v for k, v in sod.items()}, "sod_t": sod_t,
+                 "last": {fmt(k): v for k, v in cur.items()}, "last_t": now_ms}
+    ks = sorted(set(cur) | set(sod) | set(prev), key=lambda k: -max(abs(cur.get(k, 0)), abs(sod.get(k, 0)), abs(prev.get(k, 0))))[:HIST_STRIKES]
+    m = lambda d, k: f"{d[k] / 1e6:.3f}".rstrip("0").rstrip(".") if k in d else ""
+    parts = [keys, f"@={fmt(s['spot'])}={s['anchor_ms']}", f"T={now_ms}", f"S={sod_t}", f"P={prev_t}"]
+    parts += [f"{fmt(k)}={m(cur, k)}={m(sod, k)}={m(prev, k)}" for k in sorted(ks)]
+    return "|".join(parts)
+
+
 def read_prev(path):
     """Previous published levels.txt: {keys: line}. Used to keep the last good line of an instrument whose source failed."""
     out = {}
@@ -645,6 +679,8 @@ def main():
     t0 = time.time()
     lines, inst, events = [], [], []
     prev_lines = read_prev(os.environ.get("PREV_LEVELS", ""))
+    hist, plines, now_ms = read_hist(os.environ.get("PREV_HIST", "")), [], int(time.time() * 1000)
+    prev_prof = read_prev(os.environ.get("PREV_PROFILE", ""))
     for keys, src, und, days, band, today in INSTRUMENTS:
         t1 = time.time()
         try:
@@ -655,6 +691,11 @@ def main():
         stale = False
         if ok:
             lines.append(line_for(keys, s))
+            pl = profile_line(keys, src, und, s, hist, now_ms)
+            if pl:
+                plines.append(pl)
+        elif keys in prev_prof:
+            plines.append(prev_prof[keys])
         elif keys in prev_lines:                    # source failed: keep the last good line instead of dropping the instrument
             lines.append(prev_lines[keys])
             stale = True
@@ -675,6 +716,10 @@ def main():
     status = {"updated_utc": dt.datetime.now(UTC).strftime("%Y-%m-%d %H:%M"), "duration_sec": round(time.time() - t0, 1),
               "instruments": inst}
     write_site(lines, status)
+    with open(os.path.join("site", "profile.txt"), "w") as f:
+        f.write("\n".join(plines) + "\n")
+    with open(os.path.join("site", "gex_hist.json"), "w") as f:
+        json.dump(hist, f, separators=(",", ":"))
     write_flow_log(inst, os.environ.get("PREV_FLOW", ""))
     write_flow_log(inst, os.environ.get("PREV_OI", ""), key="oi", cols=OI_COLS, fname="oi_log.csv")
     run = os.environ.get("GITHUB_RUN_ID", "")
