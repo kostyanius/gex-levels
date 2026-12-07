@@ -647,7 +647,11 @@ def profile_line(keys, src, und, s, hist, now_ms):
     cur = {float(k): v for k, v, _ in s.get("profile", [])}
     if not cur:
         return None
-    day = dt.datetime.now(UTC if src == "DERIBIT" else ET).strftime("%Y-%m-%d")
+    # the "day" starts at the session open (US: 9:30 New York, crypto: 8:00 UTC, the Deribit expiry), so the
+    # start-of-day snapshot is the first run after the open - with the new open interest and live prices - not a
+    # pre-market run on yesterday's open interest
+    now = dt.datetime.now(UTC if src == "DERIBIT" else ET)
+    day = (now - (dt.timedelta(hours=8) if src == "DERIBIT" else dt.timedelta(hours=9, minutes=30))).strftime("%Y-%m-%d")
     h = hist.get(und) or {}
     prev, prev_t = {float(k): v for k, v in (h.get("last") or {}).items()}, h.get("last_t", 0)
     if h.get("day") != day:                      # the first run of the day: the start-of-day snapshot
