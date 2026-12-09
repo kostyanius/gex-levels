@@ -83,5 +83,13 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add levels.txt status.json flow_log.csv oi_log.csv profile.txt gex_hist.json
           git commit -q -m "GEX levels $(date -u +%Y-%m-%d\ %H:%M) UTC"
-          git push -q -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" data
+          # GitHub sometimes answers a force push with "cannot lock ref ... is at <ours> but expected <old>" although the
+          # branch did move to our commit: success when the remote now points at it; otherwise up to 3 tries
+          URL="https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          for i in 1 2 3; do
+            if git push -q -f "$URL" data; then break; fi
+            if [ "$(git ls-remote "$URL" refs/heads/data | cut -f1)" = "$(git rev-parse HEAD)" ]; then echo "push reported an error, but data is at our commit"; break; fi
+            [ "$i" = 3 ] && exit 1
+            sleep $((i * 5))
+          done
           echo "published: https://raw.githubusercontent.com/$REPO/data/levels.txt"
