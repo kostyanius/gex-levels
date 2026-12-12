@@ -1,0 +1,202 @@
+{
+ "updated_utc": "2026-12-12 12:01",
+ "duration_sec": 4.8,
+ "instruments": [
+  {
+   "keys": "US30,DJ30,DJI,WS30,YM1,MYM",
+   "source": "ALPACA:DIA",
+   "spot": 490.16,
+   "levels": 16,
+   "error": "",
+   "stale": false,
+   "diag": {
+    "contracts_oi": 804,
+    "snapshots": 804,
+    "rows": 660,
+    "call_rows": 335,
+    "put_rows": 325,
+    "call_oi": 78338,
+    "put_oi": 123482,
+    "iv_filled": 62,
+    "call_gamma0": 60,
+    "put_gamma0": 2,
+    "snap_sample": [
+     "dailyBar",
+     "greeks",
+     "impliedVolatility",
+     "latestQuote",
+     "latestTrade",
+     "minuteBar",
+     "prevDailyBar"
+    ]
+   },
+   "flow": {
+    "call_vol": 13487,
+    "put_vol": 12062,
+    "call_prem": 9881511,
+    "put_prem": 6692051,
+    "delta_flow": -5691,
+    "call_vol_7d": 4538,
+    "put_vol_7d": 4600,
+    "delta_flow_7d": -34753,
+    "contracts": 679
+   },
+   "oi": {
+    "call_oi": 78338,
+    "put_oi": 123482,
+    "call_oi_7d": 41493,
+    "put_oi_7d": 46012
+   }
+  },
+  {
+   "keys": "US100,NAS100,USTEC,NDX,NQ1,MNQ",
+   "source": "ALPACA:QQQ",
+   "spot": 641.28,
+   "levels": 16,
+   "error": "",
+   "stale": false,
+   "diag": {
+    "contracts_oi": 2710,
+    "snapshots": 2338,
+    "rows": 2083,
+    "call_rows": 1074,
+    "put_rows": 1009,
+    "call_oi": 1590566,
+    "put_oi": 2316437,
+    "iv_filled": 65,
+    "call_gamma0": 65,
+    "put_gamma0": 0,
+    "snap_sample": [
+     "dailyBar",
+     "greeks",
+     "impliedVolatility",
+     "latestQuote",
+     "latestTrade",
+     "minuteBar",
+     "prevDailyBar"
+    ]
+   },
+   "flow": {
+    "call_vol": 797408,
+    "put_vol": 969734,
+    "call_prem": 409385942,
+    "put_prem": 794239882,
+    "delta_flow": -5169704,
+    "call_vol_7d": 577338,
+    "put_vol_7d": 793053,
+    "delta_flow_7d": -5179849,
+    "contracts": 2190
+   },
+   "oi": {
+    "call_oi": 1590566,
+    "put_oi": 2316437,
+    "call_oi_7d": 919122,
+    "put_oi_7d": 1233248
+   }
+  },
+  {
+   "keys": "US500,SPX500,SP500,SPX,ES1,MES",
+   "source": "ALPACA:SPY",
+   "spot": 705.85,
+   "levels": 16,
+   "error": "",
+   "stale": false,
+   "diag": {
+    "contracts_oi": 3162,
+    "snapshots": 2338,
+    "rows": 2103,
+    "call_rows": 1151,
+    "put_rows": 952,
+    "call_oi": 1935437,
+    "put_oi": 2876376,
+    "iv_filled": 174,
+    "call_gamma0": 77,
+    "put_gamma0": 97,
+    "snap_sample": [
+     "latestQuote"
+    ]
+   },
+   "flow": {
+    "call_vol": 1489782,
+    "put_vol": 1351500,
+    "call_prem": 501235043,
+    "put_prem": 708961159,
+    "delta_flow": -9779032,
+    "call_vol_7d": 1133775,
+    "put_vol_7d": 1086767,
+    "delta_flow_7d": -8618435,
+    "contracts": 2222
+   },
+   "oi": {
+    "call_oi": 1935437,
+    "put_oi": 2876376,
+    "call_oi_7d": 1069288,
+    "put_oi_7d": 1475926
+   }
+  },
+  {
+   "keys": "XAUUSD,GOLD,GC1,MGC",
+   "source": "ALPACA:GLD",
+   "spot": 341.51,
+   "levels": 16,
+   "error": "",
+   "stale": false,
+   "diag": {
+    "contracts_oi": 1724,
+    "snapshots": 1580,
+    "rows": 1238,
+    "call_rows": 639,
+    "put_rows": 599,
+    "call_oi": 365646,
+    "put_oi": 534112,
+    "iv_filled": 37,
+    "call_gamma0": 23,
+    "put_gamma0": 14,
+    "snap_sample": [
+     "greeks",
+     "impliedVolatility",
+     "latestQuote"
+    ]
+   },
+   "flow": {
+    "call_vol": 74683,
+    "put_vol": 59897,
+    "call_prem": 22576132,
+    "put_prem": 38342849,
+    "delta_flow": 439523,
+    "call_vol_7d": 50382,
+    "put_vol_7d": 49236,
+    "delta_flow_7d": 46396,
+    "contracts": 1319
+   },
+   "oi": {
+    "call_oi": 365646,
+    "put_oi": 534112,
+    "call_oi_7d": 135866,
+    "put_oi_7d": 135857
+   }
+  },
+  {
+   "keys": "ETH",
+   "source": "DERIBIT:ETH",
+   "spot": 1462.76,
+   "levels": 17,
+   "error": "",
+   "stale": false,
+   "diag": {},
+   "flow": {},
+   "oi": {}
+  },
+  {
+   "keys": "BTC",
+   "source": "DERIBIT:BTC",
+   "spot": 47618.95,
+   "levels": 17,
+   "error": "",
+   "stale": false,
+   "diag": {},
+   "flow": {},
+   "oi": {}
+  }
+ ]
+}
