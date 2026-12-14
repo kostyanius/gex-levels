@@ -39,8 +39,8 @@ INSTRUMENTS = [
     ("BTC", "DERIBIT", "BTC", 45, 0.12, False),
 ]
 # GEX_SOURCE=CBOE: the same instruments from CBOE's delayed chains instead of Alpaca (crypto left out), written as
-# levels_cboe.txt / status_cboe.json - run on the owner's home runner (CBOE's Cloudflare blocks the GitHub runners'
-# addresses), to compare the two sources; the main run (Alpaca) stays as it is
+# levels_cboe.txt / profile_cboe.txt / status_cboe.json by a separate run, to compare the two sources; the main run
+# (Alpaca) stays as it is
 GEX_SOURCE = os.environ.get("GEX_SOURCE", "").strip().upper()
 if GEX_SOURCE == "CBOE":
     INSTRUMENTS = [(k, "CBOE", u, d, b, t) for k, src, u, d, b, t in INSTRUMENTS if src == "ALPACA"]
