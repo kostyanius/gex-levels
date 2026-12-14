@@ -6,9 +6,12 @@ name: gex-levels-cboe
 # "data" branch, next to the main files (the main run carries them along when it publishes).
 on:
   schedule:
-    - cron: "45 6 * * 1-5"     # before the European open
-    - cron: "20 13 * * 1-5"    # before the US open
-    - cron: "50 14-20 * * 1-5" # hourly in the US session
+    # the Alpaca run's times + 7 min: both publish the "data" branch with a force push, at the same minute one would
+    # drop the other's files; no weekend run - CBOE has no crypto, the US chains do not change then
+    - cron: "47 6 * * 1-5"     # before the European open
+    - cron: "22 13 * * 1-5"    # before the US open
+    - cron: "52 15 * * 1-5"    # after the US open
+    - cron: "12 14-21 * * 1-5" # hourly during the US session
   workflow_dispatch: {}
 
 permissions:
