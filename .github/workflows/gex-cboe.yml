@@ -1,7 +1,8 @@
 name: gex-levels-cboe
 
-# The same GEX levels from CBOE's delayed option chains, to compare with the Alpaca ones (levels.txt), on a public
-# GitHub runner like the Alpaca run (if CBOE's Cloudflare answers 403 there, the run fails and New Relic shows it).
+# The same GEX levels from CBOE's delayed option chains, to compare with the Alpaca ones (levels.txt). CBOE's
+# Cloudflare answers 403 to the GitHub runners (checked 2026-12-14), so this runs on the owner's home Linux runner
+# with a home address; while that machine is off the runs wait in the queue.
 # Result: levels_cboe.txt + status_cboe.json on the
 # "data" branch, next to the main files (the main run carries them along when it publishes).
 on:
@@ -23,7 +24,7 @@ concurrency:
 
 jobs:
   calc:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
