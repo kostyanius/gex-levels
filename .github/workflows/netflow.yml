@@ -8,8 +8,6 @@ on:
   schedule:
     - cron: "*/5 14-21 * * 1-5"
   workflow_dispatch: {}
-  push:
-    branches: [netflow-job]    # test runs of this branch before it is merged
 
 permissions:
   contents: write
@@ -42,7 +40,6 @@ jobs:
           PREV_NETFLOW: /tmp/prev_netflow.csv
           PREV_STATE: /tmp/prev_netflow_state.json
           OUT: out
-          NETFLOW_DAY: ${{ github.event_name == 'push' && '2026-12-11' || '' }}
 
       - name: Publish to the netflow branch
         env:
