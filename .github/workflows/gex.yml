@@ -46,6 +46,12 @@ jobs:
           touch /tmp/prev_hist.json
           curl -sf "https://raw.githubusercontent.com/$REPO/data/profile.txt" -o /tmp/prev_profile.txt || true
           touch /tmp/prev_profile.txt
+          # the CBOE run's files (home runner) ride along, so this publish does not drop them
+          mkdir -p site
+          curl -sf "https://raw.githubusercontent.com/$REPO/data/levels_cboe.txt" -o site/levels_cboe.txt || rm -f site/levels_cboe.txt
+          for f in status_cboe.json profile_cboe.txt gex_hist_cboe.json; do
+            curl -sf "https://raw.githubusercontent.com/$REPO/data/$f" -o "site/$f" || rm -f "site/$f"
+          done
 
       - name: Calculate GEX levels
         run: python gex.py
@@ -82,6 +88,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add levels.txt status.json flow_log.csv oi_log.csv profile.txt gex_hist.json
+          for f in levels_cboe.txt status_cboe.json profile_cboe.txt gex_hist_cboe.json; do [ -f "$f" ] && git add "$f"; done; true
           git commit -q -m "GEX levels $(date -u +%Y-%m-%d\ %H:%M) UTC"
           # GitHub sometimes answers a force push with "cannot lock ref ... is at <ours> but expected <old>" although the
           # branch did move to our commit: success when the remote now points at it; otherwise up to 3 tries
