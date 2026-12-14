@@ -1,0 +1,65 @@
+name: netflow
+
+# Options net flow by trade (netflow.py): every 5 min in the US session, the option trades of SPY / QQQ / DIA / GLD
+# since the previous run (free Alpaca plan: up to 16 min ago), sides by the tick rule, summed per 5 min. Published as
+# one commit on its own branch "netflow" (netflow.csv + netflow_state.json), apart from the GEX files on "data" -
+# no GitHub Pages, so no deployments.
+on:
+  schedule:
+    - cron: "*/5 14-21 * * 1-5"
+  workflow_dispatch: {}
+  push:
+    branches: [netflow-job]    # test runs of this branch before it is merged
+
+permissions:
+  contents: write
+
+concurrency:
+  group: netflow
+  cancel-in-progress: false
+
+jobs:
+  flow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the previous files
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          for f in netflow.csv netflow_state.json; do
+            curl -sf "https://raw.githubusercontent.com/$REPO/netflow/$f?t=$(date +%s)" -o "/tmp/prev_$f" || true
+            touch "/tmp/prev_$f"
+          done
+
+      - name: Net flow of the new trades
+        run: python3 netflow.py
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
+          PREV_NETFLOW: /tmp/prev_netflow.csv
+          PREV_STATE: /tmp/prev_netflow_state.json
+          OUT: out
+          NETFLOW_DAY: ${{ github.event_name == 'push' && '2026-12-11' || '' }}
+
+      - name: Publish to the netflow branch
+        env:
+          REPO: ${{ github.repository }}
+          TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          git init -q -b netflow
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add netflow.csv netflow_state.json
+          git commit -q -m "net flow $(date -u +%Y-%m-%d\ %H:%M) UTC"
+          URL="https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          for i in 1 2 3; do
+            if git push -q -f "$URL" netflow; then break; fi
+            if [ "$(git ls-remote "$URL" refs/heads/netflow | cut -f1)" = "$(git rev-parse HEAD)" ]; then break; fi
+            [ "$i" = 3 ] && exit 1
+            sleep $((i * 5))
+          done
+          echo "published: https://raw.githubusercontent.com/$REPO/netflow/netflow.csv"
