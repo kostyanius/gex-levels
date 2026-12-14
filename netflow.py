@@ -1,11 +1,11 @@
 """Options net flow by trade (like Tradytics / Unusual Whales "net flow"), from the free Alpaca plan.
 
-Every run (every 5 min in the US session) takes the option trades of SPY / QQQ / DIA / GLD since the previous run, up to
+Every run (every minute in the US session, started by cron-job.org) takes the option trades of SPY / QQQ / DIA / GLD since the previous run, up to
 16 min ago (the free plan gives no trades of the last 15 min), for the contracts that carry the flow: expiries in the next
 7 days, strikes within +-5 % of the spot. Single-leg trades only (multi-leg / stock-option / compression trades left out).
 The side of a trade is not in the data (and there are no historical quotes): the tick rule - a trade above the
 contract's previous price = bought, below = sold, the same price = the side of the previous one.
-Out: netflow.csv, one row per 5-minute bucket and ETF:
+Out: netflow.csv, one row per 1-minute bucket and ETF (5-minute rows of older days stay as they were):
   utc,und,spot,call_buy,call_sell,put_buy,put_sell,call_vol,put_vol,trades   (premium in $, volume in contracts)
 Net call premium = call_buy - call_sell, net put premium = put_buy - put_sell; summed over the day they give the two
 "net flow" lines. netflow_state.json keeps where each ETF stopped and each contract's last price / side.
@@ -17,9 +17,9 @@ from zoneinfo import ZoneInfo
 UNDS = ["SPY", "QQQ", "DIA", "GLD"]
 D = "https://data.alpaca.markets"
 ET, UTC = ZoneInfo("America/New_York"), dt.timezone.utc
-BUCKET = 300               # 5 min
+BUCKET = 60                # 1 min (runs every minute: the lines move a minute at a time)
 DELAY = 16 * 60            # the free plan: nothing of the last 15 min
-DAYS_KEPT = 15
+DAYS_KEPT = 6              # 5x the rows of 5-min buckets: about a week (the last session is always there)
 DTE_MAX, BAND = 7, 0.05
 MULTI_LEG = set("fghijklmnopqrstuv")   # OPRA trade types of multi-leg / stock-option / compression trades
 COLS = ["utc", "und", "spot", "call_buy", "call_sell", "put_buy", "put_sell", "call_vol", "put_vol", "trades"]
@@ -103,7 +103,7 @@ def main():
         today = dt.date.fromisoformat(os.environ["NETFLOW_DAY"])
     open_ts = session_open(today)
     close_ts = dt.datetime.combine(today, dt.time(16, 15), ET).timestamp()   # ETF options trade until 16:15
-    end = min((int(now) - DELAY) // BUCKET * BUCKET, int(close_ts))           # whole 5-min buckets only
+    end = min((int(now) - DELAY) // BUCKET * BUCKET, int(close_ts))           # whole buckets only
     if today.weekday() >= 5 or end <= open_ts:
         print("no session (weekend / before the first complete bucket): nothing to do")
         end = 0

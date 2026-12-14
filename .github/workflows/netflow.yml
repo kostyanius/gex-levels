@@ -1,7 +1,8 @@
 name: netflow
 
-# Options net flow by trade (netflow.py): every 5 min in the US session, the option trades of SPY / QQQ / DIA / GLD
-# since the previous run (free Alpaca plan: up to 16 min ago), sides by the tick rule, summed per 5 min. Published as
+# Options net flow by trade (netflow.py): every minute in the US session (cron-job.org dispatches it; the schedule below
+# is only a fallback - GitHub's own schedule hardly fires here), the option trades of SPY / QQQ / DIA / GLD
+# since the previous run (free Alpaca plan: up to 16 min ago), sides by the tick rule, summed per minute. Published as
 # one commit on its own branch "netflow" (netflow.csv + netflow_state.json), apart from the GEX files on "data" -
 # no GitHub Pages, so no deployments.
 on:
