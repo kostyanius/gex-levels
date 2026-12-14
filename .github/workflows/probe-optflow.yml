@@ -1,0 +1,15 @@
+name: probe-optflow
+# one-off: what option trades the free Alpaca plan gives (runs on a push to this branch only)
+on:
+  push:
+    branches: [probe-optflow]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/probe_opt_trades.py
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
