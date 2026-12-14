@@ -38,6 +38,12 @@ INSTRUMENTS = [
     ("ETH", "DERIBIT", "ETH", 45, 0.12, False),
     ("BTC", "DERIBIT", "BTC", 45, 0.12, False),
 ]
+# GEX_SOURCE=CBOE: the same instruments from CBOE's delayed chains instead of Alpaca (crypto left out), written as
+# levels_cboe.txt / status_cboe.json - run on the owner's home runner (CBOE's Cloudflare blocks the GitHub runners'
+# addresses), to compare the two sources; the main run (Alpaca) stays as it is
+GEX_SOURCE = os.environ.get("GEX_SOURCE", "").strip().upper()
+if GEX_SOURCE == "CBOE":
+    INSTRUMENTS = [(k, "CBOE", u, d, b, t) for k, src, u, d, b, t in INSTRUMENTS if src == "ALPACA"]
 SHOW_NEAR, SHOW_RANGE, BOX_FILTER, GEX_SIGN, TOP_N = True, True, True, True, 2
 SHOW_VOL = True   # volatility context: 1W Min / Max (weekly expected move) + 25-delta call / put strikes with skew
 PROFILE_BARS = 15   # profile strikes in the line ("#GEX n +=price=length"), same as GexLevelsEA
@@ -719,6 +725,22 @@ def main():
                        "levels": len(s["levels"]), "spot": s["spot"], "durationSec": round(time.time() - t1, 2)})
     status = {"updated_utc": dt.datetime.now(UTC).strftime("%Y-%m-%d %H:%M"), "duration_sec": round(time.time() - t0, 1),
               "instruments": inst}
+    if GEX_SOURCE == "CBOE":
+        # the CBOE run: only its levels and status, under their own names; the main run's files stay untouched
+        os.makedirs("site", exist_ok=True)
+        with open(os.path.join("site", "levels_cboe.txt"), "w") as f:
+            f.write("\n".join(lines) + "\n")
+        with open(os.path.join("site", "status_cboe.json"), "w") as f:
+            json.dump({**status, "source": "CBOE"}, f, indent=1)
+        # its own day's history: the strikes' gamma now / at the day's start / at the previous run (strong / melting walls)
+        with open(os.path.join("site", "profile_cboe.txt"), "w") as f:
+            f.write("\n".join(plines) + "\n")
+        with open(os.path.join("site", "gex_hist_cboe.json"), "w") as f:
+            json.dump(hist, f, separators=(",", ":"))
+        for e in events:
+            e["job"] = "gex-levels-cboe"
+        send_new_relic([e for e in events if e["eventType"] == "GexRun"])
+        return 0 if lines else 1
     write_site(lines, status)
     with open(os.path.join("site", "profile.txt"), "w") as f:
         f.write("\n".join(plines) + "\n")
