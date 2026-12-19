@@ -1,0 +1,208 @@
+{
+ "updated_utc": "2026-12-19 19:01",
+ "duration_sec": 9.9,
+ "instruments": [
+  {
+   "keys": "US30,DJ30,DJI,WS30,YM1,MYM",
+   "source": "ALPACA:DIA",
+   "spot": 495.36,
+   "levels": 15,
+   "error": "",
+   "stale": false,
+   "diag": {
+    "contracts_oi": 1036,
+    "snapshots": 902,
+    "rows": 678,
+    "call_rows": 376,
+    "put_rows": 302,
+    "call_oi": 76931,
+    "put_oi": 92743,
+    "iv_filled": 72,
+    "call_gamma0": 63,
+    "put_gamma0": 9,
+    "snap_sample": [
+     "dailyBar",
+     "greeks",
+     "impliedVolatility",
+     "latestQuote",
+     "latestTrade",
+     "minuteBar",
+     "prevDailyBar"
+    ]
+   },
+   "flow": {
+    "call_vol": 18568,
+    "put_vol": 19909,
+    "call_prem": 8313533,
+    "put_prem": 8394943,
+    "delta_flow": 82502,
+    "call_vol_7d": 8003,
+    "put_vol_7d": 6282,
+    "delta_flow_7d": 67422,
+    "contracts": 728
+   },
+   "oi": {
+    "call_oi": 76931,
+    "put_oi": 92743,
+    "call_oi_7d": 28285,
+    "put_oi_7d": 15659
+   }
+  },
+  {
+   "keys": "US100,NAS100,USTEC,NDX,NQ1,MNQ",
+   "source": "ALPACA:QQQ",
+   "spot": 677.53,
+   "levels": 15,
+   "error": "",
+   "stale": false,
+   "diag": {
+    "contracts_oi": 2588,
+    "snapshots": 2374,
+    "rows": 2216,
+    "call_rows": 1128,
+    "put_rows": 1088,
+    "call_oi": 1481571,
+    "put_oi": 1238028,
+    "iv_filled": 399,
+    "call_gamma0": 397,
+    "put_gamma0": 2,
+    "snap_sample": [
+     "dailyBar",
+     "latestQuote",
+     "latestTrade",
+     "minuteBar",
+     "prevDailyBar"
+    ]
+   },
+   "flow": {
+    "call_vol": 1282637,
+    "put_vol": 1102085,
+    "call_prem": 1031687026,
+    "put_prem": 438512061,
+    "delta_flow": 17645268,
+    "call_vol_7d": 840485,
+    "put_vol_7d": 713714,
+    "delta_flow_7d": 9520292,
+    "contracts": 2273
+   },
+   "oi": {
+    "call_oi": 1481571,
+    "put_oi": 1238028,
+    "call_oi_7d": 284346,
+    "put_oi_7d": 206215
+   }
+  },
+  {
+   "keys": "US500,SPX500,SP500,SPX,ES1,MES",
+   "source": "ALPACA:SPY",
+   "spot": 727.18,
+   "levels": 17,
+   "error": "",
+   "stale": false,
+   "diag": {
+    "contracts_oi": 3058,
+    "snapshots": 2960,
+    "rows": 2494,
+    "call_rows": 1255,
+    "put_rows": 1239,
+    "call_oi": 1951603,
+    "put_oi": 1982567,
+    "iv_filled": 75,
+    "call_gamma0": 60,
+    "put_gamma0": 15,
+    "snap_sample": [
+     "dailyBar",
+     "greeks",
+     "impliedVolatility",
+     "latestQuote",
+     "latestTrade",
+     "minuteBar",
+     "prevDailyBar"
+    ]
+   },
+   "flow": {
+    "call_vol": 1855694,
+    "put_vol": 1561275,
+    "call_prem": 639754727,
+    "put_prem": 454704788,
+    "delta_flow": 35737049,
+    "call_vol_7d": 1228551,
+    "put_vol_7d": 869973,
+    "delta_flow_7d": 31642038,
+    "contracts": 2740
+   },
+   "oi": {
+    "call_oi": 1951603,
+    "put_oi": 1982567,
+    "call_oi_7d": 475240,
+    "put_oi_7d": 370745
+   }
+  },
+  {
+   "keys": "XAUUSD,GOLD,GC1,MGC",
+   "source": "ALPACA:GLD",
+   "spot": 334.99,
+   "levels": 17,
+   "error": "",
+   "stale": false,
+   "diag": {
+    "contracts_oi": 1636,
+    "snapshots": 1546,
+    "rows": 1201,
+    "call_rows": 613,
+    "put_rows": 588,
+    "call_oi": 223535,
+    "put_oi": 439243,
+    "iv_filled": 82,
+    "call_gamma0": 10,
+    "put_gamma0": 72,
+    "snap_sample": [
+     "dailyBar",
+     "latestQuote",
+     "latestTrade",
+     "minuteBar",
+     "prevDailyBar"
+    ]
+   },
+   "flow": {
+    "call_vol": 59911,
+    "put_vol": 41934,
+    "call_prem": 15610718,
+    "put_prem": 19806753,
+    "delta_flow": 212876,
+    "call_vol_7d": 31811,
+    "put_vol_7d": 18100,
+    "delta_flow_7d": 388001,
+    "contracts": 1302
+   },
+   "oi": {
+    "call_oi": 223535,
+    "put_oi": 439243,
+    "call_oi_7d": 42316,
+    "put_oi_7d": 30644
+   }
+  },
+  {
+   "keys": "ETH",
+   "source": "DERIBIT:ETH",
+   "spot": 1545.2,
+   "levels": 17,
+   "error": "",
+   "stale": false,
+   "diag": {},
+   "flow": {},
+   "oi": {}
+  },
+  {
+   "keys": "BTC",
+   "source": "DERIBIT:BTC",
+   "spot": 46876.21,
+   "levels": 17,
+   "error": "",
+   "stale": false,
+   "diag": {},
+   "flow": {},
+   "oi": {}
+  }
+ ]
+}
