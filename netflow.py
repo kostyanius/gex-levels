@@ -9,7 +9,7 @@ Out: netflow.csv, one row per 1-minute bucket and ETF (5-minute rows of older da
   utc,und,spot,call_buy,call_sell,put_buy,put_sell,call_vol,put_vol,trades   (premium in $, volume in contracts)
 Net call premium = call_buy - call_sell, net put premium = put_buy - put_sell; summed over the day they give the two
 "net flow" lines. netflow_state.json keeps where each ETF stopped and each contract's last price / side.
-Env: ALPACA_KEY_ID, ALPACA_SECRET; PREV_NETFLOW, PREV_STATE (files of the previous run); OUT (folder, default site)."""
+Env: ALPACA_KEY_ID, ALPACA_SECRET; PREV_NETFLOW, PREV_STATE, PREV_HIST (files of the previous run); OUT (folder, default site)."""
 import csv, io, json, os, sys, time, urllib.error, urllib.parse, urllib.request
 import datetime as dt
 from zoneinfo import ZoneInfo
@@ -156,7 +156,27 @@ def main():
         state[und] = {"end": end, "last": last}
         print(f"{und}: spot {spot:.2f}, {len(syms)} contracts, {len(tr)} trades ({n_used} single-leg with a side) {iso(start)} - {iso(end)}")
     cut = (dt.datetime.now(UTC) - dt.timedelta(days=DAYS_KEPT)).strftime("%Y-%m-%d")
+    old = [r for r in rows if r["utc"] < cut]
     rows = [r for r in rows if r["utc"] >= cut]
+    # the days dropped from netflow.csv go to netflow_hist.csv (the app's strategy tester reads it; the chart keeps
+    # loading the small netflow.csv every minute) - the history grows instead of being thrown away
+    hist = {}
+    try:
+        with open(os.environ.get("PREV_HIST", "")) as f:
+            for r in csv.DictReader(f):
+                if r.get("utc") and r.get("und"):
+                    hist[(r["utc"], r["und"])] = r
+    except OSError:
+        pass
+    for r in old:
+        hist[(r["utc"], r["und"])] = r
+    hbuf = io.StringIO()
+    hw = csv.DictWriter(hbuf, fieldnames=COLS, lineterminator="\n", extrasaction="ignore")
+    hw.writeheader()
+    hw.writerows(hist[k] for k in sorted(hist))
+    open(os.path.join(out_dir, "netflow_hist.csv"), "w").write(hbuf.getvalue())
+    if old:
+        print(f"history: {len(old)} rows of the days before {cut} archived, {len(hist)} rows in netflow_hist.csv")
     rows.sort(key=lambda r: (r["utc"], r["und"]))
     by = {}
     for r in rows:                                         # a bucket written twice (a retried run): the later one

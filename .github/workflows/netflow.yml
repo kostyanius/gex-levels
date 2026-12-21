@@ -32,6 +32,15 @@ jobs:
             curl -sf "https://raw.githubusercontent.com/$REPO/netflow/$f?t=$(date +%s)" -o "/tmp/prev_$f" || true
             touch "/tmp/prev_$f"
           done
+          # the history: the branch is rewritten on every run, so a failed download would lose it - 3 tries; a 404
+          # (not there yet) starts it empty, any other failure skips this run (the next minute's run catches up)
+          for i in 1 2 3; do
+            code=$(curl -s -o /tmp/prev_netflow_hist.csv -w '%{http_code}' "https://raw.githubusercontent.com/$REPO/netflow/netflow_hist.csv?t=$(date +%s)")
+            [ "$code" = 200 ] && break
+            [ "$code" = 404 ] && { : > /tmp/prev_netflow_hist.csv; break; }
+            [ "$i" = 3 ] && { echo "::error::netflow_hist.csv could not be read (HTTP $code): run skipped so the history is not lost"; exit 1; }
+            sleep $((i * 5))
+          done
 
       - name: Net flow of the new trades
         run: python3 netflow.py
@@ -40,6 +49,7 @@ jobs:
           ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
           PREV_NETFLOW: /tmp/prev_netflow.csv
           PREV_STATE: /tmp/prev_netflow_state.json
+          PREV_HIST: /tmp/prev_netflow_hist.csv
           OUT: out
 
       - name: Publish to the netflow branch
@@ -51,7 +61,7 @@ jobs:
           git init -q -b netflow
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add netflow.csv netflow_state.json
+          git add netflow.csv netflow_state.json netflow_hist.csv
           git commit -q -m "net flow $(date -u +%Y-%m-%d\ %H:%M) UTC"
           URL="https://x-access-token:${TOKEN}@github.com/${REPO}.git"
           for i in 1 2 3; do
