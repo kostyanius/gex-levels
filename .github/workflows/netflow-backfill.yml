@@ -51,6 +51,8 @@ jobs:
           OUT: out
 
       - name: Publish to the netflow-bf branch
+        # also after a stop / cancel: the script saves the file after every day
+        if: ${{ always() && hashFiles('out/netflow_bf.csv') != '' }}
         env:
           REPO: ${{ github.repository }}
           TOKEN: ${{ github.token }}

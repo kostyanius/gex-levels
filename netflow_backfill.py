@@ -15,11 +15,13 @@ the minute job recorded live) and prints how close the archive's numbers come to
 Env: ALPACA_KEY_ID, ALPACA_SECRET; PREV_BF (the file so far), DAYS (default 20), MAX_MIN (default 300),
 CHECK_DAYS (comma-separated dates, optional), LIVE (netflow_hist.csv / netflow.csv to compare with), OUT (folder)."""
 import csv, io, math, os, sys, time
+from concurrent.futures import ThreadPoolExecutor
 import datetime as dt
 
 import netflow as nf
 
 BUCKET = 300
+WORKERS = int(os.environ.get("WORKERS", "6"))
 # the archive is read in many more calls than the minute job makes: a 429 (200 calls / min) waits and tries again more
 _get = nf.get
 nf.get = lambda path, params=None, tries=12: _get(path, params, tries)
@@ -49,7 +51,12 @@ def day_rows(und, day):
         return None, 0
     open_ts = nf.session_open(day)
     close_ts = dt.datetime.combine(day, dt.time(16, 15), nf.ET).timestamp()
-    tr = nf.trades(symbols(und, spot, day), open_ts, close_ts)
+    # the contracts in batches of 100 side by side (one after another a day took ~10 min: SPY has ~2 million trades a
+    # day, ~200 pages, each waiting on the network; the plan allows 200 calls a minute, a 429 waits and tries again)
+    syms = symbols(und, spot, day)
+    with ThreadPoolExecutor(WORKERS) as ex:
+        parts = list(ex.map(lambda k: nf.trades(syms[k:k + 100], open_ts, close_ts), range(0, len(syms), 100)))
+    tr = sorted((t for part in parts for t in part), key=lambda x: x[1])
     last, agg = {}, {}
     for sym, ts, px, sz, cond in tr:                       # the same rule as the live job (netflow.py)
         if cond and cond[0] in nf.MULTI_LEG:
@@ -139,33 +146,48 @@ def main():
         if time.time() - t0 > max_s:
             print(f"time is up after {done} days: the rest next run")
             break
-        got = False
+        got, bad, new = False, False, []
+        t1 = time.time()
         for und in nf.UNDS:
             try:
                 rows, n = day_rows(und, day)
             except Exception as e:
                 print(f"{day} {und}: {e}")
-                continue
+                bad = True
+                break
             if rows is None:
                 break                                      # no session that day
             got = True
-            for r in rows:
-                bf[(r["utc"], r["und"])] = r
+            new += rows
             print(f"{day} {und}: {n} trades, {sum(1 for r in rows if r['trades'] != '0')} buckets with trades", flush=True)
+        if bad:                                            # a day is kept whole or not at all (the next run redoes it)
+            continue
+        for r in new:
+            bf[(r["utc"], r["und"])] = r
+        if got:
+            print(f"{day}: {time.time() - t1:.0f} s", flush=True)
         if got and day not in check:
             done += 1
+            save(bf, out_dir, set(check))      # after every day: a stopped / cancelled run keeps what it has
     if check:
         compare(bf, live, check)
-        for k in [k for k in bf if ny_day(k[0]) in set(check)]:   # the checked days stay out of the archive file
-            del bf[k]                                               # (the live records cover them)
+    save(bf, out_dir, set(check), say=True)
+    return 0
+
+
+def save(bf, out_dir, skip, say=False):
+    """netflow_bf.csv without the checked days (the live records cover them)."""
+    keys = sorted(k for k in bf if ny_day(k[0]) not in skip)
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=COLS, lineterminator="\n", extrasaction="ignore")
     w.writeheader()
-    w.writerows(bf[k] for k in sorted(bf))
-    open(os.path.join(out_dir, "netflow_bf.csv"), "w").write(buf.getvalue())
-    days = sorted({ny_day(u) for (u, _) in bf})
-    print(f"netflow_bf.csv: {len(bf)} rows, {len(days)} days" + (f" ({days[0]} - {days[-1]})" if days else ""))
-    return 0
+    w.writerows(bf[k] for k in keys)
+    tmp = os.path.join(out_dir, "netflow_bf.csv.tmp")
+    open(tmp, "w").write(buf.getvalue())
+    os.replace(tmp, os.path.join(out_dir, "netflow_bf.csv"))
+    if say:
+        days = sorted({ny_day(u) for (u, _) in keys})
+        print(f"netflow_bf.csv: {len(keys)} rows, {len(days)} days" + (f" ({days[0]} - {days[-1]})" if days else ""))
 
 
 if __name__ == "__main__":
