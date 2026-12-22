@@ -1,0 +1,65 @@
+name: netflow-backfill
+
+# The options net flow of past days from Alpaca's archive (netflow_backfill.py): the same contracts and tick rule as the
+# minute job, 5-minute buckets, for the strategy tester's history. Run by hand: it goes back DAYS trading days from the
+# oldest day it has, stops in time and writes what it has (run again to go further back). Published as one commit on
+# its own branch "netflow-bf" (netflow_bf.csv) - the minute job's branch "netflow" is not touched.
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Trading days to add (going back)"
+        default: "20"
+      check_days:
+        description: "Also redo these days the live job recorded and compare (comma-separated dates, optional)"
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: netflow-backfill
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the archive so far and the live history (for the check)
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          code=$(curl -s -o /tmp/prev_bf.csv -w '%{http_code}' "https://raw.githubusercontent.com/$REPO/netflow-bf/netflow_bf.csv?t=$(date +%s)")
+          if [ "$code" = 404 ]; then : > /tmp/prev_bf.csv; elif [ "$code" != 200 ]; then echo "::error::netflow_bf.csv could not be read (HTTP $code)"; exit 1; fi
+          curl -sf "https://raw.githubusercontent.com/$REPO/netflow/netflow_hist.csv?t=$(date +%s)" -o /tmp/live_hist.csv || : > /tmp/live_hist.csv
+          curl -sf "https://raw.githubusercontent.com/$REPO/netflow/netflow.csv?t=$(date +%s)" -o /tmp/live_now.csv || : > /tmp/live_now.csv
+          { cat /tmp/live_hist.csv; tail -n +2 /tmp/live_now.csv; } > /tmp/live.csv
+
+      - name: Net flow of past days
+        run: python3 netflow_backfill.py
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
+          PREV_BF: /tmp/prev_bf.csv
+          LIVE: /tmp/live.csv
+          DAYS: ${{ inputs.days }}
+          CHECK_DAYS: ${{ inputs.check_days }}
+          MAX_MIN: "300"
+          OUT: out
+
+      - name: Publish to the netflow-bf branch
+        env:
+          REPO: ${{ github.repository }}
+          TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          git init -q -b netflow-bf
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add netflow_bf.csv
+          git commit -q -m "net flow archive $(date -u +%Y-%m-%d\ %H:%M) UTC"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" netflow-bf
+          echo "published: https://raw.githubusercontent.com/$REPO/netflow-bf/netflow_bf.csv"
