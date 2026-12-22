@@ -1,0 +1,39 @@
+name: etf-bars
+
+# 1-minute bars of SPY / QQQ / DIA / GLD (Alpaca, consolidated tape) for studying indicator signals offline:
+# etf_1m.csv.gz on its own branch "etf-bars". Run by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      months:
+        description: "Months of history"
+        default: "6"
+
+permissions:
+  contents: write
+
+jobs:
+  bars:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bars
+        run: python3 etf_bars.py
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
+          MONTHS: ${{ inputs.months }}
+          OUT: out
+      - name: Publish to the etf-bars branch
+        env:
+          REPO: ${{ github.repository }}
+          TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          git init -q -b etf-bars
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add etf_1m.csv.gz
+          git commit -q -m "etf bars $(date -u +%Y-%m-%d\ %H:%M) UTC"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" etf-bars
