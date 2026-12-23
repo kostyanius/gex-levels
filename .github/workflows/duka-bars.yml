@@ -24,7 +24,7 @@ jobs:
         run: |
           mkdir -p out dl
           for s in xauusd usatechidxusd usa500idxusd usa30idxusd; do
-            npx -y dukascopy-node -i "$s" -from "${{ inputs.from }}" -to now -t m1 -f csv -v -dir dl -r 5 -rp 2000 -re -s \
+            npx -y dukascopy-node -i "$s" -from "${{ inputs.from }}" -to now -t m1 -f csv -v -dir dl -r 5 -rp 2000 -s \
               --chrome-path "$(command -v google-chrome || command -v chromium || true)" || echo "$s failed"
             f=$(ls dl/${s}-* 2>/dev/null | head -1)
             if [ -n "$f" ]; then echo "$s: $(wc -l < "$f") rows"; gzip -c "$f" > "out/duka_${s}.csv.gz"; fi
