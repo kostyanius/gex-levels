@@ -2,7 +2,7 @@
 - skew: the IV smile of the expiry nearest 30 days (>= 7 days), out-of-the-money puts below spot, calls above:
   points [moneyness %, IV %]; plus the IV at 10 / 25 delta of each side and at the money, risk reversal and butterfly
 - term: ATM IV of each expiry (dte, IV %)
-- rv: realized volatility (close to close, annualized) over 10 / 20 / 30 days; vrp = IV 30 d - RV 20 d
+- rv: realized volatility (Yang-Zhang from daily OHLC, annualized) over 10 / 20 / 30 days; vrp = IV 30 d - RV 20 d
   (> 0: options are priced above what the market has been moving - the premium a seller harvests)
 - ivr / ivp: IV rank and percentile of the 30-day IV over the kept daily history (vol_hist.json, up to a year)"""
 import datetime as dt
@@ -72,15 +72,37 @@ def term(rows, spot, n=8):
     return out
 
 
-def realized(closes, yr):
-    """closes oldest first -> {rv10, rv20, rv30} in %, annualized, close to close"""
+def _var(x):
+    mu = sum(x) / len(x)
+    return sum((v - mu) ** 2 for v in x) / (len(x) - 1)
+
+
+def yang_zhang(bars, n):
+    """Yang-Zhang (2000) over the last n days: the overnight gap + the open-to-close + the Rogers-Satchell intraday
+    range - several times more efficient than close to close on the same days and right with gaps (ETFs at night)"""
+    b = [x for x in bars if min(x) > 0]
+    if len(b) < n + 1:
+        return None
+    b = b[-(n + 1):]
+    on = [math.log(b[i][0] / b[i - 1][3]) for i in range(1, len(b))]          # overnight: open / previous close
+    oc = [math.log(x[3] / x[0]) for x in b[1:]]                                 # open to close
+    rs = [math.log(x[1] / x[3]) * math.log(x[1] / x[0]) + math.log(x[2] / x[3]) * math.log(x[2] / x[0]) for x in b[1:]]
+    k = 0.34 / (1.34 + (n + 1) / (n - 1))
+    return _var(on) + k * _var(oc) + (1 - k) * sum(rs) / n
+
+
+def realized(bars, yr):
+    """daily bars [open, high, low, close] oldest first -> in %, annualized:
+    rv10 / rv20 / rv30 Yang-Zhang (what the app shows and VRP uses), cc20 close to close for comparison"""
+    closes = [x[3] for x in bars]
     lr = [math.log(b / a) for a, b in zip(closes, closes[1:]) if a > 0 and b > 0]
     out = {}
     for n in (10, 20, 30):
-        if len(lr) >= n:
-            x = lr[-n:]
-            mu = sum(x) / n
-            out[f"rv{n}"] = round(math.sqrt(sum((v - mu) ** 2 for v in x) / (n - 1) * yr) * 100, 2)
+        v = yang_zhang(bars, n)
+        if v is not None and v >= 0:
+            out[f"rv{n}"] = round(math.sqrt(v * yr) * 100, 2)
+    if len(lr) >= 20:
+        out["cc20"] = round(math.sqrt(_var(lr[-20:]) * yr) * 100, 2)
     return out
 
 
@@ -96,8 +118,9 @@ def daily_closes(src, und, key="", secret="", data="https://data.alpaca.markets"
         end = int(dt.datetime.now(dt.timezone.utc).timestamp() * 1000)
         j = _get(f"https://www.deribit.com/api/v2/public/get_tradingview_chart_data?instrument_name={und}-PERPETUAL"
                  f"&start_timestamp={end - 70 * 86400000}&end_timestamp={end}&resolution=1D")
-        c = (j.get("result") or {}).get("close") or []
-        return [float(x) for x in c[:-1]]   # the forming day left out
+        r = j.get("result") or {}
+        rows = list(zip(r.get("open") or [], r.get("high") or [], r.get("low") or [], r.get("close") or []))
+        return [[float(v) for v in x] for x in rows[:-1]]   # the forming day left out
     start = (today - dt.timedelta(days=70)).isoformat()
     # the consolidated tape (sip): the real closes; the free plan has it for all but the last 15 min (today is left out
     # anyway). IEX alone (its own trades only) as the fallback - its last trade of the day can be off the real close
@@ -112,7 +135,7 @@ def daily_closes(src, und, key="", secret="", data="https://data.alpaca.markets"
         except Exception:
             if feed == "iex":
                 raise
-    return [float(b["c"]) for b in bars if str(b.get("t", ""))[:10] < today.isoformat()]
+    return [[float(b["o"]), float(b["h"]), float(b["l"]), float(b["c"])] for b in bars if str(b.get("t", ""))[:10] < today.isoformat()]
 
 
 def rank(hist, iv):
