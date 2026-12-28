@@ -24,9 +24,13 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+import vol
 from zoneinfo import ZoneInfo
 
 ET = ZoneInfo("America/New_York")
+VOLX = {}
+VOL_HIST = {}   # vol.json: the 30-day IV per day per underlying (PREV_VOLHIST), for the IV rank
 UTC = dt.timezone.utc
 
 # keys (matched against the chart symbol, comma separated), source, underlying, days window, band, include today's expiry
@@ -358,6 +362,16 @@ def load(src, und, days, band, today):
         s["error"] = "no options with open interest"
         return s
     compute(s, rows, days, band, today, mult, yr, base_close, iv30)
+    # volatility for the app (vol.json): the smile, the term structure, realized vol, IV rank - never fails the levels
+    try:
+        closes = []
+        try:
+            closes = vol.daily_closes(src, und, os.environ.get("ALPACA_KEY_ID", "").strip(), os.environ.get("ALPACA_SECRET", "").strip(), ALPACA_DATA)
+        except Exception as e:
+            s["vol_err"] = f"closes: {type(e).__name__}: {e}"
+        s["volx"] = vol.build(src, und, rows, s["spot"], iv30, yr, VOL_HIST, closes, dt.datetime.now(ET).strftime("%Y-%m-%d"))
+    except Exception as e:
+        s["vol_err"] = f"{type(e).__name__}: {e}"
     return s
 
 
@@ -682,6 +696,11 @@ def read_prev(path):
 def main():
     t0 = time.time()
     lines, inst, events = [], [], []
+    try:
+        with open(os.environ.get("PREV_VOLHIST", "") or "/nonexistent") as f:
+            VOL_HIST.update(json.load(f) or {})
+    except Exception:
+        pass
     prev_lines = read_prev(os.environ.get("PREV_LEVELS", ""))
     hist, plines, now_ms = read_hist(os.environ.get("PREV_HIST", "")), [], int(time.time() * 1000)
     prev_prof = read_prev(os.environ.get("PREV_PROFILE", ""))
@@ -693,6 +712,10 @@ def main():
             s = {"source": f"{src}:{und}", "spot": 0.0, "levels": [], "error": f"{type(e).__name__}: {e}"}
         ok = not s["error"]
         stale = False
+        if s.get("volx"):
+            VOLX[und] = s["volx"]
+        if s.get("vol_err"):
+            print(f"{src}:{und:4} vol: {s['vol_err']}")
         if ok:
             lines.append(line_for(keys, s))
             pl = profile_line(keys, src, und, s, hist, now_ms)
@@ -724,6 +747,16 @@ def main():
         f.write("\n".join(plines) + "\n")
     with open(os.path.join("site", "gex_hist.json"), "w") as f:
         json.dump(hist, f, separators=(",", ":"))
+    # volatility (vol.json) and its daily IV history (vol_hist.json, carried over from the last run)
+    vj = {"updated_utc": status["updated_utc"], "und": {}}
+    for keys, src, und, *_ in INSTRUMENTS:
+        x = VOLX.get(und)
+        if x:
+            vj["und"][und] = {"keys": keys, "src": src, **x}
+    with open(os.path.join("site", "vol.json"), "w") as f:
+        json.dump(vj, f, separators=(",", ":"))
+    with open(os.path.join("site", "vol_hist.json"), "w") as f:
+        json.dump(VOL_HIST, f, separators=(",", ":"))
     write_flow_log(inst, os.environ.get("PREV_FLOW", ""))
     write_flow_log(inst, os.environ.get("PREV_OI", ""), key="oi", cols=OI_COLS, fname="oi_log.csv")
     run = os.environ.get("GITHUB_RUN_ID", "")

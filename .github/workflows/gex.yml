@@ -46,6 +46,9 @@ jobs:
           touch /tmp/prev_hist.json
           curl -sf "https://raw.githubusercontent.com/$REPO/data/profile.txt" -o /tmp/prev_profile.txt || true
           touch /tmp/prev_profile.txt
+          curl -sf --retry 3 --retry-all-errors "https://raw.githubusercontent.com/$REPO/data/vol_hist.json" -o /tmp/prev_volhist.json || true
+          curl -sf "https://raw.githubusercontent.com/$REPO/data/vol.json" -o /tmp/prev_vol.json || true
+          touch /tmp/prev_volhist.json /tmp/prev_vol.json
 
       - name: Calculate GEX levels
         run: python gex.py
@@ -55,6 +58,7 @@ jobs:
           PREV_OI: /tmp/prev_oi.csv
           PREV_HIST: /tmp/prev_hist.json
           PREV_PROFILE: /tmp/prev_profile.txt
+          PREV_VOLHIST: /tmp/prev_volhist.json
           # optional New Relic events "GexRun" / "GexJob" (Settings -> Secrets and variables -> Actions)
           NR_LICENSE_KEY: ${{ secrets.NR_LICENSE_KEY }}
           NR_REGION: ${{ vars.NR_REGION }}
@@ -72,7 +76,7 @@ jobs:
           norm() { sed -E 's/\|@=[^|]*//' "$1"; }      # ignore spot / time, they only rescale the same levels
           nstat() { grep -v '"updated_utc"\|"duration_sec"' "$1"; }   # status without the run time
           curl -sf "https://raw.githubusercontent.com/$REPO/data/status.json" -o /tmp/prev_status.json || : > /tmp/prev_status.json
-          if [ "$(norm /tmp/prev.txt)" = "$(norm site/levels.txt)" ] && [ "$(nstat /tmp/prev_status.json)" = "$(nstat site/status.json)" ] && cmp -s /tmp/prev_flow.csv site/flow_log.csv && cmp -s /tmp/prev_oi.csv site/oi_log.csv && [ "$(norm /tmp/prev_profile.txt | sed -E 's/\|[TSP]=[0-9]*//g')" = "$(norm site/profile.txt | sed -E 's/\|[TSP]=[0-9]*//g')" ]; then
+          if [ "$(norm /tmp/prev.txt)" = "$(norm site/levels.txt)" ] && [ "$(nstat /tmp/prev_status.json)" = "$(nstat site/status.json)" ] && cmp -s /tmp/prev_flow.csv site/flow_log.csv && cmp -s /tmp/prev_oi.csv site/oi_log.csv && [ "$(grep -o '"und".*' /tmp/prev_vol.json)" = "$(grep -o '"und".*' site/vol.json)" ] && [ "$(norm /tmp/prev_profile.txt | sed -E 's/\|[TSP]=[0-9]*//g')" = "$(norm site/profile.txt | sed -E 's/\|[TSP]=[0-9]*//g')" ]; then
             echo "levels and status unchanged - nothing to publish"
             exit 0
           fi
@@ -81,7 +85,7 @@ jobs:
           git init -q -b data
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add levels.txt status.json flow_log.csv oi_log.csv profile.txt gex_hist.json
+          git add levels.txt status.json flow_log.csv oi_log.csv profile.txt gex_hist.json vol.json vol_hist.json
           git commit -q -m "GEX levels $(date -u +%Y-%m-%d\ %H:%M) UTC"
           # GitHub sometimes answers a force push with "cannot lock ref ... is at <ours> but expected <old>" although the
           # branch did move to our commit: success when the remote now points at it; otherwise up to 3 tries
