@@ -99,9 +99,19 @@ def daily_closes(src, und, key="", secret="", data="https://data.alpaca.markets"
         c = (j.get("result") or {}).get("close") or []
         return [float(x) for x in c[:-1]]   # the forming day left out
     start = (today - dt.timedelta(days=70)).isoformat()
-    j = _get(f"{data}/v2/stocks/{und}/bars?timeframe=1Day&start={start}&limit=100&feed=iex&adjustment=all",
-             {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret})
-    bars = j.get("bars") or []
+    # the consolidated tape (sip): the real closes; the free plan has it for all but the last 15 min (today is left out
+    # anyway). IEX alone (its own trades only) as the fallback - its last trade of the day can be off the real close
+    bars = []
+    for feed in ("sip", "iex"):
+        try:
+            j = _get(f"{data}/v2/stocks/{und}/bars?timeframe=1Day&start={start}&end={today.isoformat()}&limit=100&feed={feed}&adjustment=all",
+                     {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret})
+            bars = j.get("bars") or []
+            if bars:
+                break
+        except Exception:
+            if feed == "iex":
+                raise
     return [float(b["c"]) for b in bars if str(b.get("t", ""))[:10] < today.isoformat()]
 
 
