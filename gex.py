@@ -73,6 +73,15 @@ def bs_gamma(S, K, T, iv):
     return math.exp(-0.5 * d1 * d1) / (math.sqrt(2 * math.pi) * S * v)
 
 
+def bs_vanna(S, K, T, iv):
+    """dDelta / dIV (per 1.0 of IV), the same for a call and a put."""
+    if iv <= 0 or T <= 0 or S <= 0 or K <= 0:
+        return 0.0
+    v = iv * math.sqrt(T)
+    d1 = (math.log(S / K) + 0.5 * iv * iv * T) / v
+    return -math.exp(-0.5 * d1 * d1) / math.sqrt(2 * math.pi) * (d1 - v) / iv
+
+
 def bs_delta(S, K, T, iv, cp):
     """Black-Scholes delta (no rates): call N(d1), put N(d1) - 1"""
     if iv <= 0 or T <= 0 or S <= 0 or K <= 0:
@@ -401,14 +410,18 @@ def compute(s, rows, days, band, today, mult, yr, base_close, iv30):
     if opx < fd:
         opx = third_fri(fd.year + (fd.month == 12), fd.month % 12 + 1)
     pfx = {"F": {}, "W": {}, "M": {}, "A": {}}
+    vfx = {"F": {}, "W": {}, "M": {}, "A": {}}   # (vex_exp.txt) the same groups, vanna exposure: $ of delta per 1 vol point
     for r in rows:
         g = r.G if r.G > 0 else bs_gamma(spot, r.K, r.D / 365.0, r.IV)
         e = g * r.OI * unit
         if abs(r.K / spot - 1) <= band and r.D <= max(days, 1):
             ed = r.Ex.date()
+            ve = bs_vanna(spot, r.K, r.D / 365.0, r.IV) * r.OI * mult * spot * 0.01 if r.IV > 0 else 0.0
             for gk, ok in (("F", r.Ex == first_exp), ("W", ed <= fri), ("M", ed <= opx), ("A", True)):
                 if ok:
                     add(pfx[gk], r.K, r.CP * e)
+                    if ve:
+                        add(vfx[gk], r.K, ve)
         s["net"] += r.CP * e
         near, w = r.Ex == first_exp, win(r)
         if w:
@@ -535,6 +548,7 @@ def compute(s, rows, days, band, today, mult, yr, base_close, iv30):
     # profile: (strike, net gamma, rank), sorted by strike
     rank_of = {k: i for i, (k, _) in enumerate(ranked, start=1)}
     s["profile"] = sorted((k, v, rank_of[k]) for k, v in pf.items())
+    s["vx_exp"] = vfx
     s["pf_exp"], s["pf_exp_dates"] = pfx, {"F": fd.isoformat(), "W": fri.isoformat(), "M": opx.isoformat()}
 
 
@@ -720,11 +734,11 @@ def profile_line(keys, src, und, s, hist, now_ms):
 EXP_STRIKES = 40   # strikes per line of profile_exp.txt (the largest |net GEX| of any group)
 
 
-def exp_line(keys, s, now_ms):
+def exp_line(keys, s, now_ms, src="pf_exp"):
     """profile_exp.txt: keys|@=spot|T=now|D=front,friday,opex|strike=F=W=M=A ($M per 1 % move; F front expiry,
     W to Friday, M to the monthly OPEX, A all the window) - the app's expiry switch (as Skylit's Front / To Friday /
     To OPEX / All)."""
-    px = s.get("pf_exp") or {}
+    px = s.get(src) or {}
     if not px.get("A"):
         return None
     ks = set().union(*[set(d) for d in px.values()])
@@ -793,6 +807,7 @@ def main():
     prev_prof = read_prev(os.environ.get("PREV_PROFILE", ""))
     node_rows = []
     elines = []
+    vlines = []
     for keys, src, und, days, band, today in INSTRUMENTS:
         t1 = time.time()
         try:
@@ -813,6 +828,9 @@ def main():
             el = exp_line(keys, s, now_ms)
             if el:
                 elines.append(el)
+            vl = exp_line(keys, s, now_ms, "vx_exp")
+            if vl:
+                vlines.append(vl)
             pf = [(float(k), v) for k, v, _ in s.get("profile", [])]
             if pf and s.get("spot"):
                 node_rows.append((und, s["spot"], sorted(sorted(pf, key=lambda x: -abs(x[1]))[:NODE_TOP])))
@@ -845,6 +863,8 @@ def main():
     write_node_log(os.environ.get("PREV_NODES", ""), node_rows, now_ms)
     with open(os.path.join("site", "profile_exp.txt"), "w") as f:
         f.write("\n".join(elines) + ("\n" if elines else ""))
+    with open(os.path.join("site", "vex_exp.txt"), "w") as f:
+        f.write("\n".join(vlines) + ("\n" if vlines else ""))
     # volatility (vol.json) and its daily IV history (vol_hist.json, carried over from the last run)
     vj = {"updated_utc": status["updated_utc"], "und": {}}
     for keys, src, und, *_ in INSTRUMENTS:
