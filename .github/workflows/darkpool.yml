@@ -1,0 +1,51 @@
+name: darkpool
+
+# Dark pool blocks of SPY / QQQ / GLD / DIA (darkpool.py): the off-exchange prints of a large notional, from Alpaca's
+# free SIP trades. Run by hand for now (DAYS trading days back from yesterday, what is done already is skipped);
+# published as one commit on its own branch "darkpool" (darkpool.csv, darkpool_done.json).
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Trading days to do (going back from yesterday)"
+        default: "1"
+      max_min:
+        description: "Stop after this many minutes"
+        default: "60"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: darkpool
+  cancel-in-progress: false
+
+jobs:
+  darkpool:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch what is done so far
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          curl -sf "https://raw.githubusercontent.com/$REPO/darkpool/darkpool.csv?t=$(date +%s)" -o /tmp/prev.csv || : > /tmp/prev.csv
+          curl -sf "https://raw.githubusercontent.com/$REPO/darkpool/darkpool_done.json?t=$(date +%s)" -o /tmp/done.json || echo '[]' > /tmp/done.json
+      - name: Dark pool blocks
+        env:
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
+          PREV: /tmp/prev.csv
+          PREV_DONE: /tmp/done.json
+          DAYS: ${{ inputs.days }}
+          MAX_MIN: ${{ inputs.max_min }}
+          OUT: out
+        run: python darkpool.py
+      - name: Publish to the darkpool branch
+        run: |
+          cd out
+          git init -q && git checkout -q -b darkpool
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add darkpool.csv darkpool_done.json && git commit -qm "dark pool blocks $(date -u +%F)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" darkpool
