@@ -551,6 +551,7 @@ def compute(s, rows, days, band, today, mult, yr, base_close, iv30):
     rank_of = {k: i for i, (k, _) in enumerate(ranked, start=1)}
     s["profile"] = sorted((k, v, rank_of[k]) for k, v in pf.items())
     s["vx_exp"] = vfx
+    s["gvwap"] = gvwap_of(pfx, vfx)
     s["heat"] = hx
     s["pf_exp"], s["pf_exp_dates"] = pfx, {"F": fd.isoformat(), "W": fri.isoformat(), "M": opx.isoformat()}
 
@@ -753,6 +754,57 @@ def exp_line(keys, s, now_ms, src="pf_exp"):
     return "|".join(parts)
 
 
+def gvwap_of(pfx, vfx):
+    """GEX / VEX VWAP (as Skylit's, our own weighting - theirs is not published): the centre = the strikes' average
+    weighted by |exposure|, the upper / lower = the same average over the strikes above / below the centre; for the front
+    expiry (F) and all (A), all nodes (0) or the nodes of at least 20 % of the largest (20).
+    -> {"GF0": (c, up, lo), ...}"""
+    out = {}
+    for m, src in (("G", pfx), ("V", vfx)):
+        for g in ("F", "A"):
+            d = src.get(g) or {}
+            mx = max((abs(v) for v in d.values()), default=0)
+            for f in (0, 20):
+                w = [(k, abs(v)) for k, v in d.items() if mx and abs(v) >= mx * f / 100]
+                sw = sum(x for _, x in w)
+                if not sw:
+                    continue
+                c = sum(k * x for k, x in w) / sw
+                a = [(k, x) for k, x in w if k > c]
+                b = [(k, x) for k, x in w if k < c]
+                up = sum(k * x for k, x in a) / sum(x for _, x in a) if a else c
+                lo = sum(k * x for k, x in b) / sum(x for _, x in b) if b else c
+                out[f"{m}{g}{f}"] = (c, up, lo)
+    return out
+
+
+GV_KEEP_H = 30
+
+
+def write_gvwap_log(prev_path, rows_now, now_ms, out="site"):
+    """gvwap_log.csv: t,und,spot,KEY=c/up/lo;... per underlying per run, the last GV_KEEP_H hours (the same line as the
+    underlying's previous one - a closed market - not added)"""
+    rows = []
+    try:
+        rows = [x.rstrip("\n") for x in open(prev_path, encoding="utf-8") if x.strip() and not x.startswith("t,")]
+    except OSError:
+        pass
+    last = {}
+    for x in rows:
+        c = x.split(",", 3)
+        if len(c) == 4:
+            last[c[1]] = c[3]
+    for und, spot, gv in rows_now:
+        tail = ";".join(f"{k}={v[0]:.2f}/{v[1]:.2f}/{v[2]:.2f}" for k, v in sorted(gv.items()))
+        if not tail or last.get(und) == tail:
+            continue
+        rows.append(f"{now_ms},{und},{spot:.2f},{tail}")
+    cut = now_ms - GV_KEEP_H * 3600 * 1000
+    rows = [x for x in rows if x.split(",", 1)[0].isdigit() and int(x.split(",", 1)[0]) >= cut]
+    with open(os.path.join(out, "gvwap_log.csv"), "w") as f:
+        f.write("\n".join(["t,und,spot,vals"] + rows) + "\n")
+
+
 HEAT_EXP, HEAT_STRIKES = 8, 40   # heat.txt: the nearest 8 expiries, the 40 strikes of the largest |net GEX| in any of them
 
 
@@ -843,6 +895,7 @@ def main():
     elines = []
     vlines = []
     hlines = []
+    gv_rows = []
     for keys, src, und, days, band, today in INSTRUMENTS:
         t1 = time.time()
         try:
@@ -866,6 +919,8 @@ def main():
             vl = exp_line(keys, s, now_ms, "vx_exp")
             if vl:
                 vlines.append(vl)
+            if s.get("gvwap") and s.get("spot"):
+                gv_rows.append((und, s["spot"], s["gvwap"]))
             hl = heat_line(keys, s, now_ms)
             if hl:
                 hlines.append(hl)
@@ -903,6 +958,7 @@ def main():
         f.write("\n".join(elines) + ("\n" if elines else ""))
     with open(os.path.join("site", "vex_exp.txt"), "w") as f:
         f.write("\n".join(vlines) + ("\n" if vlines else ""))
+    write_gvwap_log(os.environ.get("PREV_GVWAP", ""), gv_rows, now_ms)
     with open(os.path.join("site", "heat.txt"), "w") as f:
         f.write("\n".join(hlines) + ("\n" if hlines else ""))
     # volatility (vol.json) and its daily IV history (vol_hist.json, carried over from the last run)
