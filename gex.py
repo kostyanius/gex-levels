@@ -390,9 +390,25 @@ def compute(s, rows, days, band, today, mult, yr, base_close, iv30):
     def win(r):
         return r.D <= days and (today or not (r.Ex == first_exp and first_d < 1.0))
 
+    # (profile_exp.txt) net GEX by strike for groups of expiries, as Skylit's expiry filter: F = the front expiry,
+    # W = to Friday of the front's week, M = to the monthly OPEX (3rd Friday), A = every expiry of the window
+    fd = first_exp.date()
+    fri = fd + dt.timedelta(days=(4 - fd.weekday()) % 7)
+    def third_fri(y, m):
+        d1 = dt.date(y, m, 1)
+        return d1 + dt.timedelta(days=(4 - d1.weekday()) % 7 + 14)
+    opx = third_fri(fd.year, fd.month)
+    if opx < fd:
+        opx = third_fri(fd.year + (fd.month == 12), fd.month % 12 + 1)
+    pfx = {"F": {}, "W": {}, "M": {}, "A": {}}
     for r in rows:
         g = r.G if r.G > 0 else bs_gamma(spot, r.K, r.D / 365.0, r.IV)
         e = g * r.OI * unit
+        if abs(r.K / spot - 1) <= band and r.D <= max(days, 1):
+            ed = r.Ex.date()
+            for gk, ok in (("F", r.Ex == first_exp), ("W", ed <= fri), ("M", ed <= opx), ("A", True)):
+                if ok:
+                    add(pfx[gk], r.K, r.CP * e)
         s["net"] += r.CP * e
         near, w = r.Ex == first_exp, win(r)
         if w:
@@ -519,6 +535,7 @@ def compute(s, rows, days, band, today, mult, yr, base_close, iv30):
     # profile: (strike, net gamma, rank), sorted by strike
     rank_of = {k: i for i, (k, _) in enumerate(ranked, start=1)}
     s["profile"] = sorted((k, v, rank_of[k]) for k, v in pf.items())
+    s["pf_exp"], s["pf_exp_dates"] = pfx, {"F": fd.isoformat(), "W": fri.isoformat(), "M": opx.isoformat()}
 
 
 def fmt(x):
@@ -700,6 +717,25 @@ def profile_line(keys, src, und, s, hist, now_ms):
     return "|".join(parts)
 
 
+EXP_STRIKES = 40   # strikes per line of profile_exp.txt (the largest |net GEX| of any group)
+
+
+def exp_line(keys, s, now_ms):
+    """profile_exp.txt: keys|@=spot|T=now|D=front,friday,opex|strike=F=W=M=A ($M per 1 % move; F front expiry,
+    W to Friday, M to the monthly OPEX, A all the window) - the app's expiry switch (as Skylit's Front / To Friday /
+    To OPEX / All)."""
+    px = s.get("pf_exp") or {}
+    if not px.get("A"):
+        return None
+    ks = set().union(*[set(d) for d in px.values()])
+    ks = sorted(ks, key=lambda k: -max(abs(px[g].get(k, 0)) for g in "FWMA"))[:EXP_STRIKES]
+    m = lambda d, k: f"{d[k] / 1e6:.3f}".rstrip("0").rstrip(".") if k in d else ""
+    dd = s.get("pf_exp_dates") or {}
+    parts = [keys, f"@={fmt(s['spot'])}", f"T={now_ms}", f"D={dd.get('F', '')},{dd.get('W', '')},{dd.get('M', '')}"]
+    parts += [f"{fmt(k)}=" + "=".join(m(px[g], k) for g in "FWMA") for k in sorted(ks)]
+    return "|".join(parts)
+
+
 NODE_TOP = 6          # nodes per row of node_log.csv (the largest |net GEX| now)
 NODE_KEEP_H = 30      # node_log.csv keeps the last 30 h (the app draws today's "rolling" King Node from it)
 
@@ -756,6 +792,7 @@ def main():
     hist, plines, now_ms = read_hist(os.environ.get("PREV_HIST", "")), [], int(time.time() * 1000)
     prev_prof = read_prev(os.environ.get("PREV_PROFILE", ""))
     node_rows = []
+    elines = []
     for keys, src, und, days, band, today in INSTRUMENTS:
         t1 = time.time()
         try:
@@ -773,6 +810,9 @@ def main():
             pl = profile_line(keys, src, und, s, hist, now_ms)
             if pl:
                 plines.append(pl)
+            el = exp_line(keys, s, now_ms)
+            if el:
+                elines.append(el)
             pf = [(float(k), v) for k, v, _ in s.get("profile", [])]
             if pf and s.get("spot"):
                 node_rows.append((und, s["spot"], sorted(sorted(pf, key=lambda x: -abs(x[1]))[:NODE_TOP])))
@@ -803,6 +843,8 @@ def main():
     with open(os.path.join("site", "gex_hist.json"), "w") as f:
         json.dump(hist, f, separators=(",", ":"))
     write_node_log(os.environ.get("PREV_NODES", ""), node_rows, now_ms)
+    with open(os.path.join("site", "profile_exp.txt"), "w") as f:
+        f.write("\n".join(elines) + ("\n" if elines else ""))
     # volatility (vol.json) and its daily IV history (vol_hist.json, carried over from the last run)
     vj = {"updated_utc": status["updated_utc"], "und": {}}
     for keys, src, und, *_ in INSTRUMENTS:
