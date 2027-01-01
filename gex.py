@@ -571,9 +571,11 @@ FLOW_COLS = ["call_vol", "put_vol", "call_prem", "put_prem", "delta_flow", "call
 OI_COLS = ["call_oi", "put_oi", "call_oi_7d", "put_oi_7d"]
 
 
-def write_flow_log(inst, prev_path, out="site", keep=20000, key="flow", cols=None, fname="flow_log.csv"):
+def write_flow_log(inst, prev_path, out="site", keep=20000, key="flow", cols=None, fname="flow_log.csv", min_gap=None):
     """Append one row per instrument to flow_log.csv (previous file is fetched from the data branch).
-    A row identical to the previous one of the same instrument (weekend, closed market) is not added."""
+    A row identical to the previous one of the same instrument (weekend, closed market) is not added, and neither is
+    one within min_gap minutes of that instrument's last row (FLOW_LOG_MIN, 25 by default): the levels / profile can be
+    recomputed every few minutes while the log keeps its old pace (and its 20 000 rows still cover months)."""
     rows = []
     try:
         with open(prev_path) as f:
@@ -584,19 +586,36 @@ def write_flow_log(inst, prev_path, out="site", keep=20000, key="flow", cols=Non
     head = "utc,instrument," + "spot," + ",".join(cols)
     if not rows or not rows[0].startswith("utc,"):
         rows = [head] + [x for x in rows if not x.startswith("utc,")]
-    last = {}
+    last, last_t = {}, {}
     for x in rows[1:]:
         c = x.split(",")
         if len(c) > 2:
             last[c[1]] = ",".join(c[2:])
-    now = dt.datetime.now(UTC).strftime("%Y-%m-%d %H:%M")
+            last_t[c[1]] = c[0]
+    if min_gap is None:
+        try:
+            min_gap = float(os.environ.get("FLOW_LOG_MIN", "25"))
+        except ValueError:
+            min_gap = 25.0
+    now_dt = dt.datetime.now(UTC)
+    now = now_dt.strftime("%Y-%m-%d %H:%M")
+
+    def too_soon(name):
+        t = last_t.get(name)
+        if not t or min_gap <= 0:
+            return False
+        try:
+            prev = dt.datetime.strptime(t, "%Y-%m-%d %H:%M").replace(tzinfo=UTC)
+        except ValueError:
+            return False
+        return (now_dt - prev).total_seconds() < min_gap * 60
     for i in inst:
         f = i.get(key) or {}
         if not f or not i["spot"]:
             continue
         name = i["source"].split(":")[-1]
         tail = ",".join([f"{i['spot']:.2f}"] + [str(f[c]) for c in cols])
-        if last.get(name) == tail:
+        if last.get(name) == tail or too_soon(name):
             continue
         rows.append(f"{now},{name},{tail}")
     rows = rows[:1] + rows[1:][-keep:]
