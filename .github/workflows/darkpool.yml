@@ -1,9 +1,11 @@
 name: darkpool
 
 # Dark pool blocks of SPY / QQQ / GLD / DIA (darkpool.py): the off-exchange prints of a large notional, from Alpaca's
-# free SIP trades. Run by hand for now (DAYS trading days back from yesterday, what is done already is skipped);
+# free SIP trades. Every morning for the day before, or by hand for a backfill (DAYS trading days back from yesterday, what is done already is skipped);
 # published as one commit on its own branch "darkpool" (darkpool.csv, darkpool_done.json).
 on:
+  schedule:
+    - cron: "40 1 * * 2-6"    # every morning (UTC) after a session: the day before (and any missed in the last 3)
   workflow_dispatch:
     inputs:
       days:
@@ -38,8 +40,8 @@ jobs:
           ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
           PREV: /tmp/prev.csv
           PREV_DONE: /tmp/done.json
-          DAYS: ${{ inputs.days }}
-          MAX_MIN: ${{ inputs.max_min }}
+          DAYS: ${{ inputs.days || '3' }}
+          MAX_MIN: ${{ inputs.max_min || '30' }}
           OUT: out
         run: python darkpool.py
       - name: Publish to the darkpool branch
