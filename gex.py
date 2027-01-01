@@ -805,6 +805,34 @@ def write_gvwap_log(prev_path, rows_now, now_ms, out="site"):
         f.write("\n".join(["t,und,spot,vals"] + rows) + "\n")
 
 
+LV_KEEP_D = 400   # levels_log.csv: the main levels of every run kept 400 days (the walls' history for the backtests)
+LV_NAMES = ("Call Wall", "Put Wall", "Gamma Flip", "Max Pain", "Zero Gamma", "HVL")
+
+
+def write_levels_log(prev_path, rows_now, now_ms, out="site"):
+    """levels_log.csv: t,und,spot,Name=px;... - the main GEX levels of each run, a line only when they changed"""
+    rows = []
+    try:
+        rows = [x.rstrip("\n") for x in open(prev_path, encoding="utf-8") if x.strip() and not x.startswith("t,")]
+    except OSError:
+        pass
+    last = {}
+    for x in rows:
+        c = x.split(",", 3)
+        if len(c) == 4:
+            last[c[1]] = c[3]
+    for und, spot, lvls in rows_now:
+        tail = ";".join(f"{n}={px:.2f}" for n, px in sorted(lvls) if n in LV_NAMES)
+        if not tail or last.get(und) == tail:
+            continue
+        rows.append(f"{now_ms},{und},{spot:.2f},{tail}")
+        last[und] = tail
+    cut = now_ms - LV_KEEP_D * 86400 * 1000
+    rows = [x for x in rows if x.split(",", 1)[0].isdigit() and int(x.split(",", 1)[0]) >= cut]
+    with open(os.path.join(out, "levels_log.csv"), "w") as f:
+        f.write("\n".join(["t,und,spot,levels"] + rows) + "\n")
+
+
 HEAT_EXP, HEAT_STRIKES = 8, 40   # heat.txt: the nearest 8 expiries, the 40 strikes of the largest |net GEX| in any of them
 
 
@@ -896,6 +924,7 @@ def main():
     vlines = []
     hlines = []
     gv_rows = []
+    lv_rows = []
     for keys, src, und, days, band, today in INSTRUMENTS:
         t1 = time.time()
         try:
@@ -921,6 +950,8 @@ def main():
                 vlines.append(vl)
             if s.get("gvwap") and s.get("spot"):
                 gv_rows.append((und, s["spot"], s["gvwap"]))
+            if s.get("levels") and s.get("spot"):
+                lv_rows.append((und, s["spot"], [(n, px) for n, px in s["levels"]]))
             hl = heat_line(keys, s, now_ms)
             if hl:
                 hlines.append(hl)
@@ -963,6 +994,7 @@ def main():
     with open(os.path.join("site", "vex_exp.txt"), "w") as f:
         f.write("\n".join(vlines) + ("\n" if vlines else ""))
     write_gvwap_log(os.environ.get("PREV_GVWAP", ""), gv_rows, now_ms)
+    write_levels_log(os.environ.get("PREV_LEVELS_LOG", ""), lv_rows, now_ms)
     with open(os.path.join("site", "heat.txt"), "w") as f:
         f.write("\n".join(hlines) + ("\n" if hlines else ""))
     # volatility (vol.json) and its daily IV history (vol_hist.json, carried over from the last run)
