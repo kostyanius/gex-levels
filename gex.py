@@ -410,7 +410,8 @@ def compute(s, rows, days, band, today, mult, yr, base_close, iv30):
     if opx < fd:
         opx = third_fri(fd.year + (fd.month == 12), fd.month % 12 + 1)
     pfx = {"F": {}, "W": {}, "M": {}, "A": {}}
-    vfx = {"F": {}, "W": {}, "M": {}, "A": {}}   # (vex_exp.txt) the same groups, vanna exposure: $ of delta per 1 vol point
+    vfx = {"F": {}, "W": {}, "M": {}, "A": {}}
+    hx = {}   # (heat.txt) net GEX by strike and expiry date - Skylit's heatmap grid   # (vex_exp.txt) the same groups, vanna exposure: $ of delta per 1 vol point
     for r in rows:
         g = r.G if r.G > 0 else bs_gamma(spot, r.K, r.D / 365.0, r.IV)
         e = g * r.OI * unit
@@ -422,6 +423,7 @@ def compute(s, rows, days, band, today, mult, yr, base_close, iv30):
                     add(pfx[gk], r.K, r.CP * e)
                     if ve:
                         add(vfx[gk], r.K, ve)
+            add(hx.setdefault(ed.isoformat(), {}), r.K, r.CP * e)
         s["net"] += r.CP * e
         near, w = r.Ex == first_exp, win(r)
         if w:
@@ -549,6 +551,7 @@ def compute(s, rows, days, band, today, mult, yr, base_close, iv30):
     rank_of = {k: i for i, (k, _) in enumerate(ranked, start=1)}
     s["profile"] = sorted((k, v, rank_of[k]) for k, v in pf.items())
     s["vx_exp"] = vfx
+    s["heat"] = hx
     s["pf_exp"], s["pf_exp_dates"] = pfx, {"F": fd.isoformat(), "W": fri.isoformat(), "M": opx.isoformat()}
 
 
@@ -750,6 +753,23 @@ def exp_line(keys, s, now_ms, src="pf_exp"):
     return "|".join(parts)
 
 
+HEAT_EXP, HEAT_STRIKES = 8, 40   # heat.txt: the nearest 8 expiries, the 40 strikes of the largest |net GEX| in any of them
+
+
+def heat_line(keys, s, now_ms):
+    """heat.txt: keys|@=spot|T=now|E=exp1,exp2...|strike=v1=v2... ($M per 1 % move, one value per expiry, '' = none)"""
+    hx = s.get("heat") or {}
+    exps = sorted(hx)[:HEAT_EXP]
+    if not exps:
+        return None
+    ks = set().union(*[set(hx[e]) for e in exps])
+    ks = sorted(ks, key=lambda k: -max(abs(hx[e].get(k, 0)) for e in exps))[:HEAT_STRIKES]
+    m = lambda d, k: f"{d[k] / 1e6:.3f}".rstrip("0").rstrip(".") if k in d else ""
+    parts = [keys, f"@={fmt(s['spot'])}", f"T={now_ms}", "E=" + ",".join(exps)]
+    parts += [f"{fmt(k)}=" + "=".join(m(hx[e], k) for e in exps) for k in sorted(ks)]
+    return "|".join(parts)
+
+
 NODE_TOP = 6          # nodes per row of node_log.csv (the largest |net GEX| now)
 NODE_KEEP_H = 30      # node_log.csv keeps the last 30 h (the app draws today's "rolling" King Node from it)
 
@@ -808,6 +828,7 @@ def main():
     node_rows = []
     elines = []
     vlines = []
+    hlines = []
     for keys, src, und, days, band, today in INSTRUMENTS:
         t1 = time.time()
         try:
@@ -831,6 +852,9 @@ def main():
             vl = exp_line(keys, s, now_ms, "vx_exp")
             if vl:
                 vlines.append(vl)
+            hl = heat_line(keys, s, now_ms)
+            if hl:
+                hlines.append(hl)
             pf = [(float(k), v) for k, v, _ in s.get("profile", [])]
             if pf and s.get("spot"):
                 node_rows.append((und, s["spot"], sorted(sorted(pf, key=lambda x: -abs(x[1]))[:NODE_TOP])))
@@ -865,6 +889,8 @@ def main():
         f.write("\n".join(elines) + ("\n" if elines else ""))
     with open(os.path.join("site", "vex_exp.txt"), "w") as f:
         f.write("\n".join(vlines) + ("\n" if vlines else ""))
+    with open(os.path.join("site", "heat.txt"), "w") as f:
+        f.write("\n".join(hlines) + ("\n" if hlines else ""))
     # volatility (vol.json) and its daily IV history (vol_hist.json, carried over from the last run)
     vj = {"updated_utc": status["updated_utc"], "und": {}}
     for keys, src, und, *_ in INSTRUMENTS:
