@@ -771,6 +771,7 @@ def heat_line(keys, s, now_ms):
 
 
 NODE_TOP = 6          # nodes per row of node_log.csv (the largest |net GEX| now)
+NODE_ARCH_D = 150   # node_arch.csv: days kept
 NODE_KEEP_H = 30      # node_log.csv keeps the last 30 h (the app draws today's "rolling" King Node from it)
 
 
@@ -800,6 +801,19 @@ def write_node_log(prev_path, rows_now, now_ms, out="site"):
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "node_log.csv"), "w") as f:
         f.write("\n".join([head] + rows) + "\n")
+    # node_arch.csv: the same rows kept NODE_ARCH_D days - the history to test strategies on the King / nodes (IB30 with a
+    # King filter ...); the app reads only the small node_log.csv
+    arch = []
+    try:
+        arch = [x.rstrip("\n") for x in open(os.environ.get("PREV_NODE_ARCH", ""), encoding="utf-8") if x.strip() and not x.startswith("t,")]
+    except OSError:
+        pass
+    seen = set(arch)
+    arch += [x for x in rows if x not in seen]
+    acut = now_ms - NODE_ARCH_D * 86400 * 1000
+    arch = sorted((x for x in arch if x.split(",", 1)[0].isdigit() and int(x.split(",", 1)[0]) >= acut), key=lambda x: int(x.split(",", 1)[0]))
+    with open(os.path.join(out, "node_arch.csv"), "w") as f:
+        f.write("\n".join([head] + arch) + "\n")
 
 
 def read_prev(path):
