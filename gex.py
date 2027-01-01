@@ -700,6 +700,38 @@ def profile_line(keys, src, und, s, hist, now_ms):
     return "|".join(parts)
 
 
+NODE_TOP = 6          # nodes per row of node_log.csv (the largest |net GEX| now)
+NODE_KEEP_H = 30      # node_log.csv keeps the last 30 h (the app draws today's "rolling" King Node from it)
+
+
+def write_node_log(prev_path, rows_now, now_ms, out="site"):
+    """node_log.csv: one row per underlying per run - t_ms,und,spot,k:v;k:v... (the NODE_TOP largest |net GEX| strikes,
+    $M per 1 % move), the last NODE_KEEP_H hours. With the levels recomputed every few minutes, the app draws how the
+    King Node and the big nodes moved during the day (Skylit's "rolling king nodes"). A row equal to the previous one of
+    the same underlying (closed market) is not added."""
+    head = "t,und,spot,nodes"
+    rows = []
+    try:
+        rows = [x.rstrip("\n") for x in open(prev_path, encoding="utf-8") if x.strip() and not x.startswith("t,")]
+    except OSError:
+        pass
+    last = {}
+    for x in rows:
+        c = x.split(",", 3)
+        if len(c) == 4:
+            last[c[1]] = c[2] + "," + c[3]
+    for und, spot, nodes in rows_now:
+        tail = f"{spot:.2f}," + ";".join(f"{fmt(k)}:{v / 1e6:.3f}".rstrip("0").rstrip(".") for k, v in nodes)
+        if last.get(und) == tail:
+            continue
+        rows.append(f"{now_ms},{und},{tail}")
+    cut = now_ms - NODE_KEEP_H * 3600 * 1000
+    rows = [x for x in rows if x.split(",", 1)[0].isdigit() and int(x.split(",", 1)[0]) >= cut]
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, "node_log.csv"), "w") as f:
+        f.write("\n".join([head] + rows) + "\n")
+
+
 def read_prev(path):
     """Previous published levels.txt: {keys: line}. Used to keep the last good line of an instrument whose source failed."""
     out = {}
@@ -723,6 +755,7 @@ def main():
     prev_lines = read_prev(os.environ.get("PREV_LEVELS", ""))
     hist, plines, now_ms = read_hist(os.environ.get("PREV_HIST", "")), [], int(time.time() * 1000)
     prev_prof = read_prev(os.environ.get("PREV_PROFILE", ""))
+    node_rows = []
     for keys, src, und, days, band, today in INSTRUMENTS:
         t1 = time.time()
         try:
@@ -740,6 +773,9 @@ def main():
             pl = profile_line(keys, src, und, s, hist, now_ms)
             if pl:
                 plines.append(pl)
+            pf = [(float(k), v) for k, v, _ in s.get("profile", [])]
+            if pf and s.get("spot"):
+                node_rows.append((und, s["spot"], sorted(sorted(pf, key=lambda x: -abs(x[1]))[:NODE_TOP])))
         elif keys in prev_prof:
             plines.append(prev_prof[keys])
         elif keys in prev_lines:                    # source failed: keep the last good line instead of dropping the instrument
@@ -766,6 +802,7 @@ def main():
         f.write("\n".join(plines) + "\n")
     with open(os.path.join("site", "gex_hist.json"), "w") as f:
         json.dump(hist, f, separators=(",", ":"))
+    write_node_log(os.environ.get("PREV_NODES", ""), node_rows, now_ms)
     # volatility (vol.json) and its daily IV history (vol_hist.json, carried over from the last run)
     vj = {"updated_utc": status["updated_utc"], "und": {}}
     for keys, src, und, *_ in INSTRUMENTS:
