@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 
 SYMS = {"SPY": 20e6, "QQQ": 20e6, "GLD": 5e6, "DIA": 5e6}   # the smallest notional kept per ETF
 KEEP_DAYS = 200
+PAUSE = 0.6   # seconds between pages (~100 requests / min at most)
 ET, UTC = ZoneInfo("America/New_York"), dt.timezone.utc
 KEY, SECRET = os.environ.get("ALPACA_KEY_ID", "").strip(), os.environ.get("ALPACA_SECRET", "").strip()
 COLS = ["utc", "sym", "price", "size", "notional"]
@@ -49,6 +50,7 @@ def day_blocks(sym, day, min_n, deadline):
             return rows, n, pages, False
         j = get("/v2/stocks/trades", {**p, **({"page_token": tok} if tok else {})})
         pages += 1
+        time.sleep(PAUSE)   # the same Alpaca key serves the GEX job: stay well under the free plan's 200 requests / min
         for t in (j.get("trades") or {}).get(sym, []):
             n += 1
             if t.get("x") != "D":

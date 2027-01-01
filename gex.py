@@ -927,11 +927,15 @@ def main():
             pf = [(float(k), v) for k, v, _ in s.get("profile", [])]
             if pf and s.get("spot"):
                 node_rows.append((und, s["spot"], sorted(sorted(pf, key=lambda x: -abs(x[1]))[:NODE_TOP])))
-        elif keys in prev_prof:
-            plines.append(prev_prof[keys])
-        elif keys in prev_lines:                    # source failed: keep the last good line instead of dropping the instrument
-            lines.append(prev_lines[keys])
-            stale = True
+        else:
+            # source failed: keep the last good lines instead of dropping the instrument - both the levels and the
+            # profile (the levels' fallback stood after the profile's in one elif chain: with a profile kept, the levels
+            # were dropped - all the instruments' levels gone on 1 Jan 2027 while Alpaca answered 429)
+            if keys in prev_prof:
+                plines.append(prev_prof[keys])
+            if keys in prev_lines:
+                lines.append(prev_lines[keys])
+                stale = True
         print(f"{src}:{und:4} spot={s['spot']:.2f} levels={len(s['levels'])} {s['error'] or 'ok'}")
         inst.append({"keys": keys, "source": s["source"], "spot": s["spot"], "levels": len(s["levels"]), "error": s["error"],
                      "stale": stale, "diag": s.get("diag", {}), "flow": s.get("flow", {}), "oi": s.get("oi", {})})
