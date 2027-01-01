@@ -1,0 +1,32 @@
+# The logs of the data branch (overwritten on every run, a few days kept) archived for good on the `archive` branch:
+# every 2 hours the rows not archived yet are appended to archive/<log>/<YYYY-MM>.csv and committed (no force push).
+name: archive
+on:
+  schedule:
+    - cron: "25 */2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: archive, cancel-in-progress: false }
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: code }
+      - name: the archive branch
+        run: |
+          git clone --depth 1 --branch archive "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" arch \
+            || { mkdir arch && cd arch && git init -q && git checkout -q -b archive && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"; }
+      - name: append the new rows
+        env: { REPO: "${{ github.repository }}" }
+        run: python3 code/archive.py arch
+      - name: commit
+        run: |
+          cd arch
+          git config user.name "gex-archive"; git config user.email "gex-archive@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -qm "archive $(date -u +%F\ %H:%M)"
+          for i in 1 2 3; do git push -q origin archive && exit 0; git pull -q --rebase origin archive || true; done; exit 1
