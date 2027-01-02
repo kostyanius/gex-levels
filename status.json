@@ -1,0 +1,210 @@
+{
+ "updated_utc": "2027-01-02 12:30",
+ "duration_sec": 6.3,
+ "instruments": [
+  {
+   "keys": "US30,DJ30,DJI,WS30,YM1,MYM",
+   "source": "ALPACA:DIA",
+   "spot": 494.22,
+   "levels": 16,
+   "error": "",
+   "stale": false,
+   "diag": {
+    "contracts_oi": 1004,
+    "snapshots": 924,
+    "rows": 578,
+    "call_rows": 320,
+    "put_rows": 258,
+    "call_oi": 59862,
+    "put_oi": 61690,
+    "iv_filled": 60,
+    "call_gamma0": 60,
+    "put_gamma0": 0,
+    "snap_sample": [
+     "dailyBar",
+     "greeks",
+     "impliedVolatility",
+     "latestQuote",
+     "latestTrade",
+     "minuteBar",
+     "prevDailyBar"
+    ]
+   },
+   "flow": {
+    "call_vol": 16462,
+    "put_vol": 19978,
+    "call_prem": 5807239,
+    "put_prem": 6344746,
+    "delta_flow": -144654,
+    "call_vol_7d": 4831,
+    "put_vol_7d": 5275,
+    "delta_flow_7d": -33556,
+    "contracts": 641
+   },
+   "oi": {
+    "call_oi": 59862,
+    "put_oi": 61690,
+    "call_oi_7d": 13634,
+    "put_oi_7d": 8736
+   }
+  },
+  {
+   "keys": "US100,NAS100,USTEC,NDX,NQ1,MNQ",
+   "source": "ALPACA:QQQ",
+   "spot": 662.0,
+   "levels": 15,
+   "error": "",
+   "stale": false,
+   "diag": {
+    "contracts_oi": 2788,
+    "snapshots": 2424,
+    "rows": 1857,
+    "call_rows": 944,
+    "put_rows": 913,
+    "call_oi": 1188797,
+    "put_oi": 1228286,
+    "iv_filled": 87,
+    "call_gamma0": 19,
+    "put_gamma0": 68,
+    "snap_sample": [
+     "dailyBar",
+     "greeks",
+     "impliedVolatility",
+     "latestQuote",
+     "latestTrade",
+     "minuteBar",
+     "prevDailyBar"
+    ]
+   },
+   "flow": {
+    "call_vol": 783672,
+    "put_vol": 761653,
+    "call_prem": 279402135,
+    "put_prem": 381970519,
+    "delta_flow": -173523,
+    "call_vol_7d": 542593,
+    "put_vol_7d": 528371,
+    "delta_flow_7d": 815519,
+    "contracts": 2159
+   },
+   "oi": {
+    "call_oi": 1188797,
+    "put_oi": 1228286,
+    "call_oi_7d": 267150,
+    "put_oi_7d": 266930
+   }
+  },
+  {
+   "keys": "US500,SPX500,SP500,SPX,ES1,MES",
+   "source": "ALPACA:SPY",
+   "spot": 722.28,
+   "levels": 17,
+   "error": "",
+   "stale": false,
+   "diag": {
+    "contracts_oi": 3330,
+    "snapshots": 2952,
+    "rows": 2141,
+    "call_rows": 1170,
+    "put_rows": 971,
+    "call_oi": 1888687,
+    "put_oi": 1732589,
+    "iv_filled": 214,
+    "call_gamma0": 212,
+    "put_gamma0": 2,
+    "snap_sample": [
+     "dailyBar",
+     "latestQuote",
+     "latestTrade",
+     "minuteBar",
+     "prevDailyBar"
+    ]
+   },
+   "flow": {
+    "call_vol": 1325699,
+    "put_vol": 1360490,
+    "call_prem": 384092497,
+    "put_prem": 517645656,
+    "delta_flow": -6622212,
+    "call_vol_7d": 975417,
+    "put_vol_7d": 998050,
+    "delta_flow_7d": -5128166,
+    "contracts": 2547
+   },
+   "oi": {
+    "call_oi": 1888687,
+    "put_oi": 1732589,
+    "call_oi_7d": 831769,
+    "put_oi_7d": 402463
+   }
+  },
+  {
+   "keys": "XAUUSD,GOLD,GC1,MGC",
+   "source": "ALPACA:GLD",
+   "spot": 326.87,
+   "levels": 17,
+   "error": "",
+   "stale": false,
+   "diag": {
+    "contracts_oi": 1828,
+    "snapshots": 1631,
+    "rows": 1053,
+    "call_rows": 535,
+    "put_rows": 518,
+    "call_oi": 207455,
+    "put_oi": 401523,
+    "iv_filled": 21,
+    "call_gamma0": 4,
+    "put_gamma0": 17,
+    "snap_sample": [
+     "dailyBar",
+     "greeks",
+     "impliedVolatility",
+     "latestQuote",
+     "latestTrade",
+     "minuteBar",
+     "prevDailyBar"
+    ]
+   },
+   "flow": {
+    "call_vol": 59837,
+    "put_vol": 41145,
+    "call_prem": 17772121,
+    "put_prem": 10412207,
+    "delta_flow": 486575,
+    "call_vol_7d": 29836,
+    "put_vol_7d": 29012,
+    "delta_flow_7d": 155813,
+    "contracts": 1241
+   },
+   "oi": {
+    "call_oi": 207455,
+    "put_oi": 401523,
+    "call_oi_7d": 41709,
+    "put_oi_7d": 36826
+   }
+  },
+  {
+   "keys": "ETH",
+   "source": "DERIBIT:ETH",
+   "spot": 1529.4,
+   "levels": 17,
+   "error": "",
+   "stale": false,
+   "diag": {},
+   "flow": {},
+   "oi": {}
+  },
+  {
+   "keys": "BTC",
+   "source": "DERIBIT:BTC",
+   "spot": 46996.75,
+   "levels": 17,
+   "error": "",
+   "stale": false,
+   "diag": {},
+   "flow": {},
+   "oi": {}
+  }
+ ]
+}
